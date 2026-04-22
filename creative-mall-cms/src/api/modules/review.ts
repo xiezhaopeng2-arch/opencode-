@@ -42,7 +42,7 @@ export interface ReviewListResponse {
 
 // 获取评论列表
 export const getReviewList = (params: ReviewListParams) => {
-  return request.get<ReviewListResponse>('/api/admin/reviews', { params })
+  return request.get<ReviewListResponse>('/admin/reviews', { params })
 }
 
 // 获取评论详情
@@ -62,5 +62,5 @@ export const deleteReview = (id: number) => {
 
 // 批量删除评论
 export const batchDeleteReviews = (ids: number[]) => {
-  return request.post<void>('/api/admin/reviews/batch-delete', { ids })
+  return request.post<void>('/admin/reviews/batch-delete', { ids })
 }

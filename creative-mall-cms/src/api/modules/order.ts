@@ -46,7 +46,7 @@ export interface OrderListResponse {
 
 // 获取订单列表
 export const getOrderList = (params: OrderListParams) => {
-  return request.get<OrderListResponse>('/api/orders', { params })
+  return request.get<OrderListResponse>('/orders', { params })
 }
 
 // 获取订单详情

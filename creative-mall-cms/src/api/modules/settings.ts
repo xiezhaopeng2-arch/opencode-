@@ -13,7 +13,7 @@ export interface AllSettings {
 
 // 获取所有设置
 export const getAllSettings = () => {
-  return request.get<AllSettings>('/api/settings/all')
+  return request.get<AllSettings>('/settings/all')
 }
 
 // 获取指定分组设置

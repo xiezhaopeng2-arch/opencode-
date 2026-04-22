@@ -31,7 +31,7 @@ export interface UserListResponse {
 
 // 获取用户列表
 export const getUserList = (params: UserListParams) => {
-  return request.get<UserListResponse>('/api/admin/users', { params })
+  return request.get<UserListResponse>('/admin/users', { params })
 }
 
 // 获取用户详情

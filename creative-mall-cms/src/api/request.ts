@@ -3,6 +3,7 @@ import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 
 // 创建 axios 实例
+// 注意：baseURL 已包含 /api 前缀，API 模块中请勿重复添加 /api/ 前缀！
 const service: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 15000,

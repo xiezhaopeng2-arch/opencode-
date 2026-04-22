@@ -30,12 +30,12 @@ export interface CouponParams {
 
 // 获取优惠券列表
 export const getCouponList = (params: CouponParams) => {
-  return request.get<{ list: Coupon[]; pagination: any }>('/api/coupons/admin/coupons', { params })
+  return request.get<{ list: Coupon[]; pagination: any }>('/coupons/admin/coupons', { params })
 }
 
 // 创建优惠券
 export const createCoupon = (data: Partial<Coupon>) => {
-  return request.post<Coupon>('/api/coupons/admin/coupons', data)
+  return request.post<Coupon>('/coupons/admin/coupons', data)
 }
 
 // 更新优惠券
@@ -71,7 +71,7 @@ export interface PointsParams {
 
 // 获取积分流水
 export const getPointsRecords = (params: PointsParams) => {
-  return request.get<{ list: PointsRecord[]; pagination: any }>('/api/admin/points/records', { params })
+  return request.get<{ list: PointsRecord[]; pagination: any }>('/admin/points/records', { params })
 }
 
 // 获取用户积分余额
@@ -104,7 +104,7 @@ export interface CouponTemplateParams {
 
 // 获取优惠券模板列表
 export const getCouponTemplateList = (params: CouponTemplateParams) => {
-  return request.get<{ list: CouponTemplate[]; pagination: any }>('/api/marketing/coupons/templates', { params })
+  return request.get<{ list: CouponTemplate[]; pagination: any }>('/marketing/coupons/templates', { params })
 }
 
 // 获取优惠券模板详情
@@ -114,7 +114,7 @@ export const getCouponTemplateDetail = (id: number) => {
 
 // 创建优惠券模板
 export const createCouponTemplate = (data: Partial<CouponTemplate>) => {
-  return request.post<CouponTemplate>('/api/marketing/coupons/templates', data)
+  return request.post<CouponTemplate>('/marketing/coupons/templates', data)
 }
 
 // 更新优惠券模板
@@ -129,12 +129,12 @@ export const deleteCouponTemplate = (id: number) => {
 
 // 批量发放优惠券
 export const batchGrantCoupons = (data: { templateId: number; userIds: number[]; count?: number }) => {
-  return request.post<any>('/api/marketing/coupons/grant', data)
+  return request.post<any>('/marketing/coupons/grant', data)
 }
 
 // 获取优惠券使用统计
 export const getCouponStats = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/coupons/stats', { params })
+  return request.get<any>('/marketing/coupons/stats', { params })
 }
 
 // ==================== 促销活动管理 ====================
@@ -161,7 +161,7 @@ export interface PromotionParams {
 
 // 获取促销活动列表
 export const getPromotionList = (params: PromotionParams) => {
-  return request.get<{ list: Promotion[]; pagination: any }>('/api/marketing/promotions/admin/list', { params })
+  return request.get<{ list: Promotion[]; pagination: any }>('/marketing/promotions/admin/list', { params })
 }
 
 // 获取促销活动详情
@@ -171,7 +171,7 @@ export const getPromotionDetail = (id: number) => {
 
 // 创建促销活动
 export const createPromotion = (data: Partial<Promotion>) => {
-  return request.post<Promotion>('/api/marketing/promotions/admin/create', data)
+  return request.post<Promotion>('/marketing/promotions/admin/create', data)
 }
 
 // 更新促销活动
@@ -196,7 +196,7 @@ export const removePromotionProduct = (id: number, productId: number) => {
 
 // 获取活动统计
 export const getPromotionStats = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/promotions/admin/stats', { params })
+  return request.get<any>('/marketing/promotions/admin/stats', { params })
 }
 
 // ==================== 积分规则管理 ====================
@@ -220,7 +220,7 @@ export interface PointsRuleParams {
 
 // 获取积分规则列表
 export const getPointsRuleList = (params: PointsRuleParams) => {
-  return request.get<{ list: PointsRule[]; pagination: any }>('/api/marketing/points/rules', { params })
+  return request.get<{ list: PointsRule[]; pagination: any }>('/marketing/points/rules', { params })
 }
 
 // 获取积分规则详情
@@ -230,7 +230,7 @@ export const getPointsRuleDetail = (id: number) => {
 
 // 创建积分规则
 export const createPointsRule = (data: Partial<PointsRule>) => {
-  return request.post<PointsRule>('/api/marketing/points/rules', data)
+  return request.post<PointsRule>('/marketing/points/rules', data)
 }
 
 // 更新积分规则
@@ -255,42 +255,42 @@ export const getUserPointsRecords = (userId: number, params?: { page?: number; p
 
 // 手动发放积分
 export const grantPoints = (data: { userId: number; points: number; changeType: string; description?: string }) => {
-  return request.post<any>('/api/marketing/points/grant', data)
+  return request.post<any>('/marketing/points/grant', data)
 }
 
 // 获取积分统计
 export const getPointsStats = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/points/stats', { params })
+  return request.get<any>('/marketing/points/stats', { params })
 }
 
 // ==================== 营销数据分析 ====================
 
 // 获取营销概览
 export const getMarketingOverview = () => {
-  return request.get<any>('/api/marketing/analytics/overview')
+  return request.get<any>('/marketing/analytics/overview')
 }
 
 // 获取优惠券分析
 export const getCouponAnalytics = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/analytics/coupons', { params })
+  return request.get<any>('/marketing/analytics/coupons', { params })
 }
 
 // 获取积分分析
 export const getPointsAnalytics = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/analytics/points', { params })
+  return request.get<any>('/marketing/analytics/points', { params })
 }
 
 // 获取活动分析
 export const getPromotionAnalytics = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/analytics/promotions', { params })
+  return request.get<any>('/marketing/analytics/promotions', { params })
 }
 
 // 获取用户画像分析
 export const getUserProfileAnalytics = () => {
-  return request.get<any>('/api/marketing/analytics/users/profile')
+  return request.get<any>('/marketing/analytics/users/profile')
 }
 
 // 导出营销数据
 export const exportMarketingData = (params: { type: string; startDate?: string; endDate?: string }) => {
-  return request.get<any>('/api/marketing/analytics/export', { params })
+  return request.get<any>('/marketing/analytics/export', { params })
 }

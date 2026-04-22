@@ -15,9 +15,9 @@ export interface AdminLoginResponse {
 }
 
 export const adminLogin = (data: AdminLoginParams) => {
-  return request.post<AdminLoginResponse>('/api/admin/login', data)
+  return request.post<AdminLoginResponse>('/admin/login', data)
 }
 
 export const getAdminInfo = () => {
-  return request.get<AdminLoginResponse['admin']>('/api/admin/profile')
+  return request.get<AdminLoginResponse['admin']>('/admin/profile')
 }

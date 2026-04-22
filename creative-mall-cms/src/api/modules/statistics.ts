@@ -46,25 +46,25 @@ export interface DashboardOverview {
 
 // 获取Dashboard概览数据
 export const getDashboardOverview = () => {
-  return request.get<DashboardOverview>('/api/stats/dashboard')
+  return request.get<DashboardOverview>('/stats/dashboard')
 }
 
 // 获取销售统计数据
 export const getSalesStats = (params: { startDate: string; endDate: string }) => {
-  return request.get<SalesStatData[]>('/api/stats/sales', { params })
+  return request.get<SalesStatData[]>('/stats/sales', { params })
 }
 
 // 获取用户统计数据
 export const getUserStats = (params: { startDate: string; endDate: string }) => {
-  return request.get<UserStatData[]>('/api/stats/users', { params })
+  return request.get<UserStatData[]>('/stats/users', { params })
 }
 
 // 获取商品统计数据
 export const getProductStats = (params: { startDate: string; endDate: string }) => {
-  return request.get<ProductStatData[]>('/api/stats/products', { params })
+  return request.get<ProductStatData[]>('/stats/products', { params })
 }
 
 // 手动触发统计计算
 export const triggerCalculation = (date?: string) => {
-  return request.post('/api/stats/calculate', { date })
+  return request.post('/stats/calculate', { date })
 }

@@ -37,7 +37,7 @@ export interface ProductListResponse {
 
 // 获取商品列表
 export const getProductList = (params: ProductListParams) => {
-  return request.get<ProductListResponse>('/api/products', { params })
+  return request.get<ProductListResponse>('/products', { params })
 }
 
 // 获取商品详情
@@ -47,7 +47,7 @@ export const getProductDetail = (id: number) => {
 
 // 创建商品
 export const createProduct = (data: Partial<Product>) => {
-  return request.post<Product>('/api/admin/products', data)
+  return request.post<Product>('/admin/products', data)
 }
 
 // 更新商品
