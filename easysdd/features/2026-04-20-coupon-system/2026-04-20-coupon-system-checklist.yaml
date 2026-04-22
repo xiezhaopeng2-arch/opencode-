@@ -1,0 +1,119 @@
+# 优惠券功能检查清单
+# 此文件在方案设计阶段生成，用于指导实现和验证阶段
+
+# 后端API接口
+backend_apis:
+  - id: api-coupons-get-user-available
+    name: 获取用户可用优惠券列表
+    method: GET
+    path: /api/coupons/user/{userId}/available
+    status: done  # pending, in_progress, done, blocked
+    verification:
+      - 测试正常用户获取可用优惠券列表
+      - 测试过期优惠券被正确过滤
+      - 测试不满足最低消费额的优惠券被正确过滤
+
+  - id: api-coupons-validate
+    name: 验证优惠券是否可用
+    method: POST
+    path: /api/coupons/validate
+    status: done
+    verification:
+      - 测试有效优惠券验证通过
+      - 测试过期优惠券验证失败
+      - 测试不满足最低消费额的优惠券验证失败
+      - 测试已使用的优惠券验证失败
+
+  - id: api-orders-coupons-apply
+    name: 应用优惠券到订单
+    method: POST
+    path: /api/orders/{orderId}/coupons/{couponId}
+    status: done
+    verification:
+      - 测试成功应用优惠券到订单
+      - 测试应用后订单金额正确更新
+      - 测试重复应用同一优惠券被正确拒绝
+
+  - id: api-orders-coupons-remove
+    name: 移除已应用的优惠券
+    method: DELETE
+    path: /api/orders/{orderId}/coupons/{couponId}
+    status: done
+    verification:
+      - 测试成功移除已应用的优惠券
+      - 测试移除后订单金额恢复原价
+      - 测试移除未应用的优惠券返回适当错误
+
+# 数据库模型
+database_models:
+  - id: model-coupons
+    name: coupons表
+    status: done
+    verification:
+      - 验证表结构匹配设计
+      - 验证所有必需字段存在
+      - 验证字段类型正确
+      - 验证主键和唯一约束
+
+  - id: model-user-coupons
+    name: user_coupons表
+    status: done
+    verification:
+      - 验证表结构匹配设计
+      - 验证外键关联正确
+      - 验证状态字段有效值
+
+  - id: model-orders-modification
+    name: orders表修改
+    status: done
+    verification:
+      - 验证新增字段存在
+      - 验证字段类型正确
+      - 验证外键关联正确
+
+# 前端界面交互
+frontend_components:
+  - id: component-product-detail-coupon
+    name: 商品详情页优惠券选择
+    status: done
+    verification:
+      - 验证显示可用优惠券列表
+      - 验证支持单选选择优惠券
+      - 验证选择后更新显示价格
+      - 验证过期优惠券不可选
+      - 验证不满足最低消费额的优惠券不可选
+
+  - id: component-order-settlement-coupon
+    name: 订单结算页优惠券管理
+    status: done
+    verification:
+      - 验证显示已选择的优惠券信息
+      - 验证支持更换优惠券
+      - 验证实时显示原价、折扣金额、应付金额
+      - 验证不支持同时选择多张优惠券
+      - 验证移除优惠券后价格恢复
+
+# 安全考虑
+security_checks:
+  - id: security-prevent-duplicate-use
+    name: 防止优惠券重复使用
+    status: pending
+    verification:
+      - 测试同一优惠券不能被同一用户多次使用
+      - 测试高并发情况下的数据一致性
+
+  - id: security-rate-limiting
+    name: 防止暴力破解
+    status: pending
+    verification:
+      - 测试验证接口有频率限制
+      - 测试频率限制触发后返回适当错误
+
+# 事务一致性
+transaction_checks:
+  - id: transaction-coupon-application
+    name: 优惠券应用事务一致性
+    status: done
+    verification:
+      - 测试优惠券应用和订单更新在同一事务中
+      - 测试事务回滚情况下数据一致性

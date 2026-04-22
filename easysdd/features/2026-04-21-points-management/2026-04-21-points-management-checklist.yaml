@@ -1,0 +1,107 @@
+---
+doc_type: feature-checklist
+title: 积分管理功能模块 - 实现清单
+version: 1.0
+created: 2026-04-21
+updated: 2026-04-21
+feature_slug: 2026-04-21-points-management
+---
+
+tasks:
+  - task_id: P001
+    title: 创建 pointService.ts
+    status: completed
+    tags: [backend, service]
+    verification: 文件存在，导出 pointService 对象，包含 getBalance/getRecords/awardPoints/deductPoints 方法
+    completed_at: 2026-04-21
+
+  - task_id: P002
+    title: 创建 pointController.ts
+    status: completed
+    tags: [backend, controller]
+    verification: 文件存在，导出 pointController 对象，包含 getBalance/getRecords 方法
+    completed_at: 2026-04-21
+
+  - task_id: P003
+    title: 创建 routes/points.ts
+    status: completed
+    tags: [backend, routes]
+    verification: 文件存在，注册 GET /balance 和 GET /records 路由，使用 auth 中间件
+    completed_at: 2026-04-21
+
+  - task_id: P004
+    title: 注册积分路由到 app.ts
+    status: completed
+    tags: [backend, config]
+    verification: app.ts 中 import pointsRouter 并使用 /api/points 前缀注册
+    completed_at: 2026-04-21
+
+  - task_id: P005
+    title: 重构 orderService.confirmReceive 使用 pointService
+    status: completed
+    tags: [backend, refactor]
+    verification: confirmReceive 调用 pointService.awardPoints，单笔上限1000积分
+    completed_at: 2026-04-21
+
+  - task_id: P006
+    title: 更新 Prisma schema 添加索引
+    status: completed
+    tags: [backend, database]
+    verification: schema.prisma 中 PointsRecord 添加 @@index([userId, createdAt]) 和 @@index([userId, changeType])
+    completed_at: 2026-04-21
+
+  - task_id: P007
+    title: 创建 api/points.ts
+    status: completed
+    tags: [frontend, api]
+    verification: 文件存在，导出 getPointsBalance 和 getPointsRecords 函数
+    completed_at: 2026-04-21
+
+  - task_id: P008
+    title: 创建 pages/points/index.vue
+    status: completed
+    tags: [frontend, page]
+    verification: 页面可访问，显示积分余额和流水列表，支持下拉加载更多
+    completed_at: 2026-04-21
+
+  - task_id: P009
+    title: 注册积分页面路由到 pages.json
+    status: completed
+    tags: [frontend, config]
+    verification: pages.json 中添加 /pages/points/index 路由配置
+    completed_at: 2026-04-21
+
+  - task_id: P010
+    title: 修改个人中心页面添加资产展示
+    status: completed
+    tags: [frontend, enhancement]
+    verification: user/index.vue 显示积分/卡券/余额三列，点击积分跳转积分页面
+    completed_at: 2026-04-21
+
+  - task_id: P011
+    title: 修改 CMS 积分页面对接真实数据
+    status: completed
+    tags: [cms, enhancement]
+    verification: marketing/points.vue 调用真实 API 获取积分明细
+    completed_at: 2026-04-21
+
+  - task_id: P012
+    title: 实现积分兑换优惠券功能
+    status: completed
+    tags: [backend, feature]
+    verification: pointService.exchangeCoupon 完整实现，包含余额检查、事务安全、兑换记录
+    completed_at: 2026-04-21
+
+  - task_id: P013
+    title: 创建积分兑换前端页面
+    status: completed
+    tags: [frontend, page]
+    verification: pages/points-exchange/index.vue 和 pages/points-exchange/records.vue 已实现
+    completed_at: 2026-04-21
+
+  - task_id: P014
+    title: 创建积分兑换API
+    status: completed
+    tags: [frontend, api]
+    verification: api/pointsExchange.ts 已实现，包含兑换优惠券和获取兑换记录
+    completed_at: 2026-04-21

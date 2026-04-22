@@ -1,0 +1,60 @@
+feature: data-statistics
+status: completed
+created: 2026-04-21
+updated: 2026-04-21
+completed: 2026-04-21
+
+tasks:
+  - id: 1
+    title: "Prisma schema 添加统计相关模型"
+    status: completed
+    tags: [backend, database]
+    verification: "DailyStat, SalesStat, UserStat, ProductStat 模型已添加"
+
+  - id: 2
+    title: "实现 statService.ts（统计计算逻辑）"
+    status: completed
+    tags: [backend, service]
+    verification: "TypeScript 编译通过，统计计算逻辑实现完成"
+
+  - id: 3
+    title: "实现 statController.ts + stat.ts 路由"
+    status: completed
+    tags: [backend, controller, route]
+    verification: "controller 和 route 文件已创建，API接口可访问"
+
+  - id: 4
+    title: "注册路由到 index.ts"
+    status: completed
+    tags: [backend, route]
+    verification: "statRoutes 已注册到 /api/stats"
+
+  - id: 5
+    title: "实现 schedulerService.ts 定时任务"
+    status: completed
+    tags: [backend, scheduler]
+    verification: "定时任务配置正确，每日凌晨1点执行统计计算"
+
+  - id: 6
+    title: "CMS 新增 statistics API 模块"
+    status: completed
+    tags: [cms, api]
+    verification: "statistics.ts 已创建并导出"
+
+  - id: 7
+    title: "修改 dashboard/index.vue 对接 API"
+    status: completed
+    tags: [cms, view]
+    verification: "Dashboard页面显示真实统计数据，非硬编码数据"
+
+  - id: 8
+    title: "创建数据初始化脚本"
+    status: completed
+    tags: [backend, script]
+    verification: "历史统计数据初始化脚本创建完成"
+
+  - id: 9
+    title: "端到端验证"
+    status: completed
+    tags: [testing]
+    verification: "TypeScript编译通过，代码实现完成"

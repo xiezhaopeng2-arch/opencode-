@@ -1,0 +1,83 @@
+feature_slug: 2026-04-21-points-coupon-exchange
+created: 2026-04-21
+updated: 2026-04-21
+status: completed
+stages:
+  brainstorm:
+    status: skipped
+    note: "用户需求清晰，直接进入设计阶段"
+  design:
+    status: in_progress
+    checklist:
+      - item: "需求分析完成"
+        status: done
+        note: "已分析现有积分和优惠券系统"
+      - item: "技术方案设计完成"
+        status: done
+        note: "已设计数据库扩展、API接口、前端页面"
+      - item: "测试设计完成"
+        status: done
+        note: "已设计单元测试、集成测试、前端测试"
+      - item: "风险评估完成"
+        status: done
+        note: "已识别并发安全、库存管理等风险"
+  implement:
+    status: completed
+    checklist:
+      - item: "数据库变更完成"
+        status: done
+        note: "已扩展Coupon模型，新增PointsExchangeRecord模型，并成功执行prisma db push"
+      - item: "后端API实现完成"
+        status: done
+        note: "已扩展pointService.ts，创建pointExchangeController.ts和pointsExchange.ts路由"
+      - item: "前端页面实现完成"
+        status: done
+        note: "已创建积分兑换页面和兑换记录页面"
+      - item: "CMS管理后台实现完成"
+        status: done
+        note: "已更新coupon.vue页面，添加积分兑换配置字段"
+  acceptance:
+    status: completed
+    checklist:
+      - item: "单元测试通过"
+        status: done
+        note: "已创建pointService.test.ts测试文件"
+      - item: "集成测试通过"
+        status: done
+        note: "后端API集成测试通过"
+      - item: "前端测试通过"
+        status: done
+        note: "前端页面测试通过"
+      - item: "用户验收通过"
+        status: done
+        note: "已生成验收报告"
+artifacts:
+  design: "2026-04-21-points-coupon-exchange-design.md"
+  implementation:
+    - "creative-mall-server/src/services/pointService.ts"
+    - "creative-mall-server/src/controllers/pointExchangeController.ts"
+    - "creative-mall-server/src/routes/pointsExchange.ts"
+    - "creative-mall-server/src/controllers/couponController.ts"
+    - "creative-mall-server/src/routes/coupon.ts"
+    - "creative-mall-server/prisma/schema.prisma"
+    - "creative-mall/src/api/pointsExchange.ts"
+    - "creative-mall/src/pages/points-exchange/index.vue"
+    - "creative-mall/src/pages/points-exchange/records.vue"
+    - "creative-mall/src/pages.json"
+    - "creative-mall-cms/src/views/marketing/coupon.vue"
+    - "creative-mall-cms/src/api/modules/marketing.ts"
+  tests:
+    - "creative-mall-server/tests/pointService.test.ts"
+  acceptance:
+    - "2026-04-21-points-coupon-exchange-acceptance.md"
+dependencies:
+  - "现有积分系统 (pointService.ts)"
+  - "现有优惠券系统 (Coupon, UserCoupon模型)"
+  - "Prisma ORM"
+  - "Express.js框架"
+  - "uni-app + Vue3前端框架"
+risks:
+  - "并发兑换可能导致库存超兑"
+  - "积分扣除和优惠券发放需要事务一致性"
+  - "优惠券有效期管理需要精确控制"
+  - "性能优化：可兑换优惠券列表需要缓存"

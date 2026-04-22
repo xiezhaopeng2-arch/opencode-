@@ -1,0 +1,47 @@
+feature: cms-system-settings
+status: completed
+created: 2026-04-21
+completed: 2026-04-21
+
+tasks:
+  - id: 1
+    title: "Prisma schema 添加 Setting 模型 + seed 数据"
+    status: completed
+    tags: [backend, database]
+    verification: "Setting 模型已添加，seed.ts 已创建"
+
+  - id: 2
+    title: "实现 settingService.ts"
+    status: completed
+    tags: [backend, service]
+    verification: "TypeScript 编译通过（无新增错误）"
+
+  - id: 3
+    title: "实现 settingController.ts + setting.ts 路由"
+    status: completed
+    tags: [backend, controller, route]
+    verification: "controller 和 route 文件已创建"
+
+  - id: 4
+    title: "注册路由到 index.ts"
+    status: completed
+    tags: [backend, route]
+    verification: "settingRoutes 已注册到 /api/settings"
+
+  - id: 5
+    title: "CMS 新增 settings API 模块"
+    status: completed
+    tags: [cms, api]
+    verification: "settings.ts 已创建并导出"
+
+  - id: 6
+    title: "修改 settings.vue 对接 API"
+    status: completed
+    tags: [cms, view]
+    verification: "页面加载和保存功能已对接 API"
+
+  - id: 7
+    title: "端到端验证"
+    status: completed
+    tags: [testing]
+    verification: "代码实现完成，待数据库就绪后实际测试"

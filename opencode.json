@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["CLAUDE.md", "AGENTS.md", ".opencode/skills/*/SKILL.md"],
+  "agent": {
+    "easysdd": {
+      "description": "使用 EasySDD 规约驱动开发工作流进行功能开发、bug修复和知识沉淀",
+      "prompt": "你是一个使用 EasySDD 工作流的 AI 编程助手。当用户描述需求时，优先使用 easysdd 技能来处理：新功能用 easysdd-feature，bug修复用 easysdd-issue，知识沉淀用 learning/tricks/decisions/explore。"
+    }
+  }
+}

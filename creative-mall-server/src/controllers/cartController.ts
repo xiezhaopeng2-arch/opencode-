@@ -1,0 +1,88 @@
+import { Context } from 'koa';
+import { success, fail } from '../utils/response';
+import { cartService } from '../services/cartService';
+
+export const cartController = {
+  async getCart(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      const data = await cartService.getCart(userId);
+      success(ctx, data);
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  },
+
+  async addItem(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      const { productId, skuId, quantity } = ctx.request.body as any;
+      await cartService.addToCart(userId, productId, skuId, quantity);
+      const data = await cartService.getCart(userId);
+      success(ctx, data, '加入购物车成功');
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  },
+
+  async updateQuantity(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      const id = parseInt(ctx.params.id);
+      const { quantity } = ctx.request.body as any;
+      await cartService.updateQuantity(id, userId, quantity);
+      const data = await cartService.getCart(userId);
+      success(ctx, data);
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  },
+
+  async remove(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      const id = parseInt(ctx.params.id);
+      await cartService.remove(id, userId);
+      const data = await cartService.getCart(userId);
+      success(ctx, data);
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  },
+
+  async toggleSelect(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      const id = parseInt(ctx.params.id);
+      const { selected } = ctx.request.body as any;
+      await cartService.toggleSelect(id, userId, selected);
+      const data = await cartService.getCart(userId);
+      success(ctx, data);
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  },
+
+  async selectAll(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      const { selected } = ctx.request.body as any;
+      await cartService.selectAll(userId, selected);
+      const data = await cartService.getCart(userId);
+      success(ctx, data);
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  },
+
+  async clearSelected(ctx: Context) {
+    try {
+      const userId = ctx.state.user.userId;
+      await cartService.clearSelected(userId);
+      const data = await cartService.getCart(userId);
+      success(ctx, data);
+    } catch (e: any) {
+      fail(ctx, e.message);
+    }
+  }
+};

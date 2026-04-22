@@ -1,0 +1,178 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/category/index",
+      "style": {
+        "navigationBarTitleText": "分类",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/product/detail",
+      "style": {
+        "navigationBarTitleText": "商品详情",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/cart/index",
+      "style": {
+        "navigationBarTitleText": "购物车",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/order/confirm",
+      "style": {
+        "navigationBarTitleText": "确认订单",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/order/list",
+      "style": {
+        "navigationBarTitleText": "我的订单",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/order/detail",
+      "style": {
+        "navigationBarTitleText": "订单详情",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/order/payment",
+      "style": {
+        "navigationBarTitleText": "支付",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/order/pay-result",
+      "style": {
+        "navigationBarTitleText": "支付结果",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/index",
+      "style": {
+        "navigationBarTitleText": "我的",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/address",
+      "style": {
+        "navigationBarTitleText": "收货地址",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/profile-edit",
+      "style": {
+        "navigationBarTitleText": "编辑资料",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/points/index",
+      "style": {
+        "navigationBarTitleText": "我的积分",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/points-exchange/index",
+      "style": {
+        "navigationBarTitleText": "积分兑换",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/points-exchange/records",
+      "style": {
+        "navigationBarTitleText": "兑换记录",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/coupon/new-user/index",
+      "style": {
+        "navigationBarTitleText": "新人优惠券",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/coupon/records/index",
+      "style": {
+        "navigationBarTitleText": "领取记录",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "广西规划馆文创商城",
+    "navigationBarBackgroundColor": "#9B1C1C",
+    "backgroundColor": "#F5F5F5"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#9B1C1C",
+    "borderStyle": "black",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/category/index",
+        "text": "分类",
+        "iconPath": "static/tabbar/category.png",
+        "selectedIconPath": "static/tabbar/category-active.png"
+      },
+      {
+        "pagePath": "pages/cart/index",
+        "text": "购物车",
+        "iconPath": "static/tabbar/cart.png",
+        "selectedIconPath": "static/tabbar/cart-active.png"
+      },
+      {
+        "pagePath": "pages/user/index",
+        "text": "我的",
+        "iconPath": "static/tabbar/user.png",
+        "selectedIconPath": "static/tabbar/user-active.png"
+      }
+    ]
+  }
+}

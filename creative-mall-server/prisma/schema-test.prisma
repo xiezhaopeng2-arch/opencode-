@@ -1,0 +1,551 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  openid        String?   @unique
+  unionid       String?   @unique
+  phone         String?   @unique
+  nickname      String?
+  avatar        String?
+  gender        Int       @default(0) // 0未知 1男 2女
+  points        Int       @default(0)
+  balance       Float     @default(0) // 储值余额
+  status        Int       @default(1) // 1正常 0禁用
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  addresses     UserAddress[]
+  carts         Cart[]
+  orders        Order[]
+  favorites     Favorite[]
+  coupons       UserCoupon[]
+  pointsRecords PointsRecord[]
+  pointsExchangeRecords PointsExchangeRecord[]
+  searchHistories SearchHistory[]
+  userPoints    UserPoints?
+  behaviorLogs  UserBehaviorLog[]
+  reviews       Review[]
+}
+
+model UserAddress {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  consignee String   // 收货人
+  phone     String   // 联系电话
+  province  String   // 省
+  city      String   // 市
+  district  String   // 区
+  address   String   // 详细地址
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String
+  icon        String?   // 分类图标
+  parentId    Int?      // 父级分类
+  sort        Int       @default(0)
+  status      Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  products    Product[]
+}
+
+model Product {
+  id            Int       @id @default(autoincrement())
+  categoryId    Int
+  name          String
+  subtitle      String?   // 副标题
+  price         Float     // 价格（划线价）
+  salePrice     Float     // 售价
+  stock         Int       @default(0)
+  sales         Int       @default(0) // 销量
+  images        String    // JSON数组 ["url1","url2"]
+  content       String?   // 图文详情（HTML）
+  tags          String?   // 标签，逗号分隔
+  status        Int       @default(1) // 1上架 0下架
+  isDelete      Boolean   @default(false)
+  reviewCount   Int       @default(0) // 评论数
+  averageRating Float     @default(0) // 平均分
+  goodRate      Float     @default(0) // 好评率
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  category      Category  @relation(fields: [categoryId], references: [id])
+  skus          ProductSku[]
+  images2       ProductImage[]
+  cartItems     Cart[]
+  orderItems    OrderItem[]
+  favorites     Favorite[]
+  promotions    PromotionProduct[]
+  reviews       Review[]
+}
+
+model ProductSku {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  name        String    // SKU名称，如"红色/M码"
+  price       Float
+  stock       Int       @default(0)
+  skuCode     String?   // SKU编码
+  image       String?   // SKU图片
+  attributes  String?   // JSON {"color":"红色","size":"M"}
+  status      Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+   
+  product     Product   @relation(fields: [productId], references: [id])
+  cartItems   Cart[]
+}
+
+model ProductImage {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  url       String
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Cart {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  skuId     Int?
+  quantity  Int      @default(1)
+  selected  Boolean  @default(true) // 是否选中
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user      User     @relation(fields: [userId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+  sku       ProductSku? @relation(fields: [skuId], references: [id])
+  
+  @@unique([userId, productId, skuId]) // 用户+商品+SKU唯一
+}
+
+model Order {
+  id            Int       @id @default(autoincrement())
+  orderNo       String    @unique
+  userId        Int
+  status        Int       @default(1) // 1待支付 2待发货 3待收货 4已完成 5已取消 6退款中 7已退款
+  totalAmount   Float     // 商品总价
+  freightAmount Float     @default(0) // 运费
+  discountAmount Float   @default(0) // 优惠金额
+  payAmount     Float     // 实付金额
+  couponId      Int?      // 关联的优惠券ID
+  originalAmount Float   // 原始订单金额
+  finalAmount   Float     // 最终支付金额
+  payTime       DateTime?
+  payType       Int?      // 1微信 2支付宝
+  shippingTime  DateTime?
+  receiveTime   DateTime?
+  receiver      String
+  phone         String
+  province      String
+  city          String
+  district      String
+  address       String
+  remark        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  user          User      @relation(fields: [userId], references: [id])
+  items         OrderItem[]
+  coupon        Coupon?   @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  userCoupons   UserCoupon[]
+}
+
+model OrderItem {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  productId   Int
+  skuId       Int?
+  productName String
+  skuName     String?
+  image       String
+  price       Float
+  quantity    Int
+  totalPrice  Float
+  createdAt   DateTime @default(now())
+   
+  order       Order    @relation(fields: [orderId], references: [id])
+  product     Product  @relation(fields: [productId], references: [id])
+}
+
+model Coupon {
+  id            Int       @id @default(autoincrement())
+  code          String    @unique
+  name          String
+  discountType  String    // fixed or percentage
+  discountValue Float     // using Float instead of Decimal for now
+  minAmount     Float
+  startTime     DateTime
+  endTime       DateTime
+  usageLimit    Int
+  usedCount     Int       @default(0)
+  status        String    // active, inactive, expired
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // 积分兑换字段
+  pointsRequired Int      @default(0)  // 兑换所需积分（0表示不可兑换）
+  isExchangeable Boolean  @default(false) // 是否可兑换
+  exchangeLimit  Int      @default(0)  // 兑换数量限制（0表示无限）
+  exchangedCount Int      @default(0)  // 已兑换数量
+  
+  userCoupons   UserCoupon[]
+  orders        Order[]
+  pointsExchangeRecords PointsExchangeRecord[]
+}
+
+// 优惠券模板表
+model CouponTemplate {
+  id            Int       @id @default(autoincrement())
+  name          String    @db.VarChar(100)
+  type          String    // fixed-满减，percentage-折扣
+  value         Decimal   @db.Decimal(10, 2)
+  minAmount     Decimal   @db.Decimal(10, 2) @default(0)
+  totalCount    Int       // 发放总数
+  usedCount     Int       @default(0)
+  startTime     DateTime
+  endTime       DateTime
+  status        String    @default("active") // active, inactive, expired
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // 新增字段
+  isNewUserCoupon Boolean  @default(false) // 是否为新人券
+  weeklyLimit   Int       @default(0)  // 每周领取限制（0表示无限制）
+  dailyLimit    Int       @default(0)  // 每日领取限制（0表示无限制）
+  totalLimit    Int       @default(0)  // 总领取限制（0表示无限制）
+  
+  userCoupons   UserCoupon[]
+  limitConfig   CouponLimitConfig?
+  
+  @@index([status])
+  @@index([startTime, endTime])
+  @@index([isNewUserCoupon])
+}
+
+model UserCoupon {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  couponId   Int
+  templateId Int?     // 关联优惠券模板
+  acquiredTime DateTime @default(now())
+  usedTime   DateTime?
+  status     String   // unused, used, expired
+  orderId    Int?
+  
+  // 新增字段
+  acquiredWeek Int     @default(0) // 领取时的周数（用于每周限制）
+  acquiredDay  DateTime @default(now()) // 领取时的日期（用于每日限制）
+   
+  user       User     @relation(fields: [userId], references: [id])
+  coupon     Coupon   @relation(fields: [couponId], references: [id])
+  template   CouponTemplate? @relation(fields: [templateId], references: [id])
+  order      Order?   @relation(fields: [orderId], references: [id])
+   
+  @@unique([userId, couponId])
+  @@index([userId, acquiredWeek])
+  @@index([userId, acquiredDay])
+}
+
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+  
+  @@unique([userId, productId])
+}
+
+model PointsRecord {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  type       Int      // 1获取(购物/奖励) 2消耗(兑换/抵扣)
+  points     Int      // 积分数量（正数）
+  changeType String   // "order" | "signin" | "exchange" | "refund"
+  orderId    Int?     // 关联订单
+  remark     String?
+  createdAt  DateTime  @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, changeType])
+}
+
+model Banner {
+  id        Int      @id @default(autoincrement())
+  title     String
+  image     String
+  type      Int      @default(1) // 1首页轮播 2分类Banner 3商品详情Banner
+  linkType  Int      @default(1) // 1商品 2分类 3页面 4外部链接
+  linkValue String?  // 关联ID或URL
+  sort      Int      @default(0)
+  status    Int      @default(1)
+  startTime DateTime?
+  endTime   DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SearchHistory {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  keyword   String
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id])
+  
+  @@index([userId])
+}
+
+model Setting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  value       String   @db.Text
+  group       String   @default("base")
+  label       String?
+  description String?
+  type        String   @default("string")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([group])
+}
+
+// 每日统计数据表（预计算结果）
+model DailyStat {
+  id          Int      @id @default(autoincrement())
+  date        DateTime                   // 统计日期（只存日期部分）
+  type        String                     // 统计类型：sales/user/product
+  data        Json     @db.Json          // 统计数据JSON
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([date, type])
+  @@index([date])
+  @@index([type])
+}
+
+// 销售统计详细数据
+model SalesStat {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @unique           // 统计日期
+  orderCount  Int      @default(0)       // 订单数量
+  salesAmount Float    @default(0)       // 销售额
+  avgAmount   Float    @default(0)       // 客单价
+  refundCount Int      @default(0)       // 退款订单数
+  refundAmount Float   @default(0)       // 退款金额
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
+
+// 用户统计详细数据
+model UserStat {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @unique           // 统计日期
+  totalUsers  Int      @default(0)       // 总用户数
+  newUsers    Int      @default(0)       // 新增用户数
+  activeUsers Int      @default(0)       // 活跃用户数（有订单的用户）
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
+
+// 商品统计详细数据
+model ProductStat {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @unique           // 统计日期
+  totalProducts Int    @default(0)       // 总商品数
+  activeProducts Int   @default(0)       // 在售商品数
+  totalSales  Int      @default(0)       // 总销量
+  lowStockCount Int    @default(0)       // 库存预警商品数
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
+
+// 积分兑换记录表
+model PointsExchangeRecord {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  couponId   Int
+  points     Int      // 消耗积分数量
+  status     String   // success, failed, pending
+  remark     String?
+  createdAt  DateTime  @default(now())
+  
+  user       User     @relation(fields: [userId], references: [id])
+  coupon     Coupon   @relation(fields: [couponId], references: [id])
+  
+  @@index([userId, createdAt])
+  @@index([couponId])
+}
+
+// 积分规则表
+model PointsRule {
+  id          Int      @id @default(autoincrement())
+  ruleType    String   // consume, signin, activity, other
+  pointsValue Int      // 积分值
+  description String?  @db.VarChar(200)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([ruleType])
+  @@index([isActive])
+}
+
+// 用户积分表
+model UserPoints {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @unique
+  totalPoints     Int      @default(0)
+  availablePoints Int      @default(0)
+  level           Int      @default(1)
+  expireTime      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  user            User     @relation(fields: [userId], references: [id])
+  
+  @@index([userId])
+  @@index([level])
+}
+
+// 促销活动表
+model Promotion {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  type      String   // discount, full_reduction
+  config    Json     // 活动配置（折扣率、满减规则等）
+  startTime DateTime
+  endTime   DateTime
+  status    String   @default("draft") // draft, active, ended
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  products  PromotionProduct[]
+  
+  @@index([status])
+  @@index([startTime, endTime])
+}
+
+// 活动商品关联表
+model PromotionProduct {
+  id          Int      @id @default(autoincrement())
+  promotionId Int
+  productId   Int
+  createdAt   DateTime @default(now())
+  
+  promotion   Promotion @relation(fields: [promotionId], references: [id])
+  product     Product   @relation(fields: [productId], references: [id])
+  
+  @@unique([promotionId, productId])
+}
+
+// 用户行为日志表
+model UserBehaviorLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  action     String   // view, click, add_cart, purchase, coupon_use
+  targetType String?  // product, coupon, promotion
+  targetId   Int?
+  data       Json?    // 行为数据
+  createdAt  DateTime @default(now())
+  
+  user       User     @relation(fields: [userId], references: [id])
+  
+  @@index([userId, createdAt])
+  @@index([action])
+  @@index([targetType, targetId])
+}
+
+// 营销效果统计表
+model MarketingStat {
+  id         Int      @id @default(autoincrement())
+  statDate   DateTime @db.Date
+  statType   String   // coupon, points, promotion
+  metricName String   @db.VarChar(50)
+  metricValue Decimal @db.Decimal(15, 2)
+  createdAt  DateTime @default(now())
+  
+  @@unique([statDate, statType, metricName])
+  @@index([statDate])
+  @@index([statType])
+}
+
+// 评论主表
+model Review {
+  id          Int       @id @default(autoincrement())
+  productId   Int       // 商品ID
+  userId      Int       // 用户ID
+  orderId     Int?      // 订单ID（可选，用于关联购买记录）
+  rating      Int       // 评分 1-5
+  content     String?   @db.VarChar(500) // 评论内容（最多500字）
+  isAnonymous Boolean   @default(false) // 是否匿名评论
+  status      Int       @default(1) // 1正常 0隐藏 1待审核
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  product     Product   @relation(fields: [productId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+  images      ReviewImage[]
+  
+  @@index([productId, createdAt])
+  @@index([userId, createdAt])
+  @@index([rating])
+  @@index([status])
+}
+
+// 评论图片表
+model ReviewImage {
+  id        Int      @id @default(autoincrement())
+  reviewId  Int      // 评论ID
+  url       String   // 图片URL
+  sort      Int      @default(0) // 排序
+  createdAt DateTime @default(now())
+  
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  
+  @@index([reviewId])
+}
+
+// 优惠券领取限制配置表
+model CouponLimitConfig {
+  id            Int       @id @default(autoincrement())
+  templateId    Int       @unique
+  weeklyLimit   Int       @default(0)  // 每周领取限制
+  dailyLimit    Int       @default(0)  // 每日领取限制
+  totalLimit    Int       @default(0)  // 总领取限制
+  resetDay      Int       @default(1)  // 每周重置日（1-7，1表示周一）
+  resetHour     Int       @default(0)  // 重置小时（0-23）
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  template      CouponTemplate @relation(fields: [templateId], references: [id])
+}

@@ -1,0 +1,117 @@
+# 商品搜索功能检查清单
+# 此文件在方案设计阶段生成，用于指导实现和验证阶段
+
+# 后端API接口
+backend_apis:
+  - id: api-products-search
+    name: 商品搜索接口
+    method: GET
+    path: /api/products/search
+    status: done  # pending, in_progress, done, blocked
+    verification:
+      - 测试正常关键词搜索返回相关商品
+      - 测试空关键词返回适当提示或空结果
+      - 测试分页参数page和pageSize的正确处理
+      - 测试搜索结果按相关性或更新时间排序
+      - 测试特殊字符和空格关键词的处理
+      - 测试不存在的商品返回空列表且total为0
+
+  - id: api-search-history-save
+    name: 保存搜索历史接口（仅登录用户）
+    method: POST
+    path: /api/search-history
+    status: done
+    verification:
+      - 测试登录用户搜索后历史被正确记录
+      - 测试未登录用户不调用此接口（前端责任）
+      - 测试相同关键词重复搜索会创建新历史记录
+      - 测试历史关联正确的用户ID
+
+# 数据库模型（使用现有模型，无需修改）
+database_models:
+  - id: model-product-search-readiness
+    name: Product模型搜索就绪性检查
+    status: done
+    verification:
+      - 验证Product模型存在name、subtitle、tags字段
+      - 验证这些字段类型支持文本搜索
+      - 验证没有影响搜索的约束或限制
+      - 验证SearchHistory模型存在并包含userId和keyword字段
+
+  - id: model-search-history
+    name: SearchHistory模型
+    status: done
+    verification:
+      - 验证表结构匹配设计
+      - 验证所有必需字段存在
+      - 验证字段类型正确
+      - 验证主键和用户ID索引
+
+# 前端界面交互
+frontend_components:
+  - id: component-search-page
+    name: 搜索页面
+    status: done
+    verification:
+      - 验证页面包含固定顶部搜索栏
+      - 验证搜索栏包含输入框和搜索按钮
+      - 验证输入框支持手动输入和清空按钮
+      - 验证搜索按钮点击和回车键均能触发搜索
+      - 验证搜索过程中显示加载中状态
+      - 验证搜索成功后展示商品列表和分页信息
+      - 验证商品列表项显示主图、名称、副标题、价格和销量
+      - 验证点击商品项跳转到商品详情页
+      - 验证分页器能够正确切换页码
+      - 验证搜索结果为空时显示友好提示
+      - 验证在首页或导航栏有搜索入口（搜索图标）
+
+  - id: component-search-history-integration
+    name: 搜索历史集成
+    status: done
+    verification:
+      - 验证登录用户搜索成功后调用保存历史API
+      - 验证未登录用户搜索时不调用历史API
+      - 验证历史调用不影响搜索结果展示
+
+# 安全考虑
+security_checks:
+  - id: security-sql-injection
+    name: 防止SQL注入
+    status: done
+    verification:
+      - 测试包含SQL注入尝试的关键词不会导致数据库错误
+      - 测试恶意关键词返回正常搜索结果或空结果
+      - 验证后端使用参化查询或ORM安全方法
+
+  - id: security-rate-limiting
+    name: 搜索频率限制
+    status: done
+    verification:
+      - 测试短时间内频繁搜索被适当限制
+      - 测试频率限制触发后返回适当错误提示
+      - 验证限制规则合理（如1分钟30次）
+
+  - id: security-keyword-filter
+    name: 关键词过滤
+    status: done
+    verification:
+      - 测试过长关键词（>50字符）被前端拦截或后端处理
+      - 测试过短关键词（<2字符）被前端拦截或后端处理
+      - 测试特殊字符关键词不会导致XSS或其他安全问题
+
+# 性能考虑
+performance_checks:
+  - id: performance-response-time
+    name: 搜索响应时间
+    status: done
+    verification:
+      - 测试正常网络条件下搜索响应时间小于2秒
+      - 测试大数据集下搜索性能仍在可接受范围
+      - 验证数据库查询使用了适当的索引（如果需要）
+
+  - id: performance-pagination
+    name: 分页性能
+    status: done
+    verification:
+      - 测试翻到深度页码（如第100页）性能不显著下降
+      - 验证后端正确使用LIMIT和OFFSET或游标分页
