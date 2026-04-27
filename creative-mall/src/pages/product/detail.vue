@@ -38,11 +38,21 @@
       <text class="arrow">></text>
     </view>
     
-    <!-- SKU选择 -->
-    <view class="sku-section" @click="showSkuPopup = true">
+    <!-- SKU选择 - 只有在有规格选项时才显示 -->
+    <view 
+      class="sku-section" 
+      @click="showSkuPopup = true" 
+      v-if="product.skuGroups && product.skuGroups.length > 0"
+    >
       <text class="label">选择</text>
       <text class="value">{{ selectedSkuName || '请选择规格' }}</text>
       <text class="arrow">></text>
+    </view>
+    
+    <!-- 无规格商品提示 -->
+    <view class="sku-section" v-else>
+      <text class="label">规格</text>
+      <text class="value">该商品无规格选项</text>
     </view>
     
     <!-- 锚点Tab -->
@@ -239,6 +249,24 @@ const loadData = async () => {
       if (detailRes.skus.length > 0) {
         selectedSku.value = detailRes.skus[0]
         selectedSkuName.value = detailRes.skus[0].name
+      }
+      
+      // 开发环境调试日志
+      if (import.meta.env.DEV) {
+        console.log('✅ SKU数据转换结果:', {
+          skusCount: detailRes.skus?.length || 0,
+          hasAttributes: detailRes.skus?.some((sku: any) => sku.attributes && Object.keys(sku.attributes).length > 0),
+          skuGroups: skuGroups,
+          specsMap: specsMap
+        })
+      }
+    } else {
+      // 开发环境调试日志 - 无SKU情况
+      if (import.meta.env.DEV) {
+        console.log('⚠️ 商品无SKU数据:', {
+          skus: detailRes.skus,
+          skusLength: detailRes.skus?.length || 0
+        })
       }
     }
     
