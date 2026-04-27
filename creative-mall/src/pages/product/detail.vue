@@ -3,7 +3,7 @@
     <!-- 图片轮播 -->
     <swiper class="product-swiper" indicator-dots autoplay circular>
       <swiper-item v-for="(img, idx) in product.images" :key="idx">
-        <image :src="img" mode="aspectFill" />
+        <image :src="img" mode="aspectFit" />
       </swiper-item>
     </swiper>
     
@@ -119,12 +119,15 @@ import CouponSelector from '@/components/CouponSelector.vue'
 import ReviewList from '@/components/ReviewList.vue'
 import { getProductDetail, getRecommendProducts } from '@/api/product'
 import { getUserAvailableCoupons } from '@/api/coupon'
+import { useCartStore } from '@/stores/cart'
+import { useUserStore } from '@/stores/user'
 
 const productId = ref<number>(0)
 const product = ref<any>({})
 const recommendProducts = ref<any[]>([])
 const showSkuPopup = ref(false)
 const selectedSkuName = ref('')
+const selectedSku = ref<any>(null) // 选中的SKU对象
 const isFavorite = ref(false)
 const activeTab = ref(0)
 const tabs = [
@@ -132,6 +135,10 @@ const tabs = [
   { id: 1, name: '评价' },
   { id: 2, name: '推荐' }
 ]
+
+// Store实例
+const cartStore = useCartStore()
+const userStore = useUserStore()
 
 // 优惠券相关
 const userId = ref<number>(0) // 从登录状态获取
@@ -152,8 +159,45 @@ const loadData = async () => {
       getProductDetail(productId.value),
       getRecommendProducts(6)
     ])
+    
+    // 开发环境调试日志
+    if (import.meta.env.DEV) {
+      console.log('📦 商品详情数据:', detailRes)
+      console.log('🖼️ 商品图片数组:', detailRes.images)
+    }
+    
+    // 处理图片URL：如果是相对路径，拼接基础URL
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+    
+    // 处理商品详情图片
+    if (detailRes.images && Array.isArray(detailRes.images)) {
+      detailRes.images = detailRes.images.map(img => {
+        if (img && !img.startsWith('http') && baseUrl) {
+          // 处理相对路径
+          return `${baseUrl.replace(/\/$/, '')}/${img.replace(/^\//, '')}`
+        }
+        return img
+      }).filter(img => img) // 过滤空值
+    }
+    
+    // 处理推荐商品图片
+    let processedRecommend = recommendRes
+    if (recommendRes && Array.isArray(recommendRes)) {
+      processedRecommend = recommendRes.map(item => {
+        // 推荐商品API返回的是 image 字段（单个URL）
+        if (item.image && !item.image.startsWith('http') && baseUrl) {
+          item.image = `${baseUrl.replace(/\/$/, '')}/${item.image.replace(/^\//, '')}`
+        }
+        // 确保 images 字段存在（用于模板显示）
+        if (!item.images) {
+          item.images = item.image ? [item.image] : []
+        }
+        return item
+      })
+    }
+    
     product.value = detailRes
-    recommendProducts.value = recommendRes
+    recommendProducts.value = processedRecommend
   } catch (e: any) {
     uni.showToast({ title: e.message || '加载失败', icon: 'none' })
   }
@@ -179,6 +223,7 @@ const onTabClick = (id: number) => {
 // SKU确认
 const onSkuConfirm = (sku: any) => {
   selectedSkuName.value = sku.name
+  selectedSku.value = sku
   showSkuPopup.value = false
 }
 
@@ -211,12 +256,31 @@ const onCart = () => {
 }
 
 // 加入购物车
-const onAddCart = () => {
+const onAddCart = async () => {
   if (!selectedSkuName.value) {
     showSkuPopup.value = true
     return
   }
-  uni.showToast({ title: '加入购物车成功', icon: 'success' })
+  
+  // 检查用户是否登录
+  if (!userStore.isLoggedIn) {
+    uni.showToast({ title: '请先登录', icon: 'none' })
+    uni.navigateTo({ url: '/pages/user/login' })
+    return
+  }
+  
+  try {
+    // 获取SKU ID
+    const skuId = selectedSku.value?.id || null
+    
+    // 调用购物车store添加商品
+    await cartStore.addItem(productId.value, skuId, 1)
+    uni.showToast({ title: '加入购物车成功', icon: 'success' })
+    
+    // 更新购物车数量显示（如果有购物车图标）
+  } catch (error: any) {
+    uni.showToast({ title: error.message || '加入购物车失败', icon: 'none' })
+  }
 }
 
 // 立即购买
@@ -250,8 +314,15 @@ onMounted(() => {
 }
 
 .product-swiper {
-  height: 750rpx;
-  image { width: 100%; height: 100%; }
+  height: 500rpx; // 调整为合适高度
+  background-color: #f5f5f5; // 添加背景色
+  padding: 20rpx; // 添加内边距
+  box-sizing: border-box; // 确保padding不影响总尺寸
+  image { 
+    width: 100%; 
+    height: 100%; 
+    object-fit: contain; // 确保图片完整显示
+  }
 }
 
 .price-section {
@@ -307,200 +378,6 @@ onMounted(() => {
   border-bottom: 1px solid #eee;
   .label { color: $text-light; }
   .value { flex: 1; margin-left: $spacing-sm; color: $text-light; }
-  .arrow { color: $text-light; }
-}
-
-.anchor-tabs {
-  display: flex;
-  background: #fff;
-  margin-top: $spacing-sm;
-  view {
-    flex: 1;
-    text-align: center;
-    padding: $spacing-base 0;
-    font-size: $font-size-base;
-    &.active {
-      color: $primary-color;
-      border-bottom: 4rpx solid $primary-color;
-    }
-  }
-}
-
-.bottom-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  background: #fff;
-  padding: $spacing-sm $spacing-base;
-  box-shadow: 0 -2rpx 10rpx rgba(0,0,0,0.05);
-  .action-icons {
-    display: flex;
-    view {
-      margin-right: $spacing-lg;
-      text-align: center;
-      .iconfont { font-size: 40rpx; }
-      text { font-size: 20rpx; display: block; }
-    }
-  }
-  .action-buttons {
-    flex: 1;
-    display: flex;
-    view {
-      flex: 1;
-      text-align: center;
-      line-height: 72rpx;
-      color: #fff;
-      font-size: $font-size-base;
-    }
-    .btn-add-cart { background: #FF9800; }
-    .btn-buy { background: $primary-color; }
-  }
-}
-</style>
-
-<script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import SkuSelector from '@/components/SkuSelector.vue'
-import { getProductDetail, getRecommendProducts } from '@/api/product'
-
-const productId = ref<number>(0)
-const product = ref<any>({})
-const recommendProducts = ref<any[]>([])
-const showSkuPopup = ref(false)
-const selectedSkuName = ref('')
-const isFavorite = ref(false)
-const activeTab = ref(0)
-const tabs = [
-  { id: 0, name: '商品详情' },
-  { id: 1, name: '评价' },
-  { id: 2, name: '推荐' }
-]
-
-// 加载数据
-const loadData = async () => {
-  try {
-    const [detailRes, recommendRes] = await Promise.all([
-      getProductDetail(productId.value),
-      getRecommendProducts(6)
-    ])
-    product.value = detailRes
-    recommendProducts.value = recommendRes
-  } catch (e: any) {
-    uni.showToast({ title: e.message || '加载失败', icon: 'none' })
-  }
-}
-
-// Tab切换
-const onTabClick = (id: number) => {
-  activeTab.value = id
-}
-
-// SKU确认
-const onSkuConfirm = (sku: any) => {
-  selectedSkuName.value = sku.name
-  showSkuPopup.value = false
-}
-
-// 收藏
-const onFavorite = () => {
-  isFavorite.value = !isFavorite.value
-  uni.showToast({ title: isFavorite.value ? '收藏成功' : '取消收藏', icon: 'none' })
-}
-
-// 客服
-const onService = () => {
-  uni.showToast({ title: '客服功能开发中', icon: 'none' })
-}
-
-// 购物车
-const onCart = () => {
-  uni.switchTab({ url: '/pages/cart/index' })
-}
-
-// 加入购物车
-const onAddCart = () => {
-  if (!selectedSkuName.value) {
-    showSkuPopup.value = true
-    return
-  }
-  uni.showToast({ title: '加入购物车成功', icon: 'success' })
-}
-
-// 立即购买
-const onBuyNow = () => {
-  if (!selectedSkuName.value) {
-    showSkuPopup.value = true
-    return
-  }
-  uni.navigateTo({ url: '/pages/order/confirm?productId=' + productId.value })
-}
-
-// 推荐商品点击
-const onRecommendClick = (id: number) => {
-  uni.navigateTo({ url: `/pages/product/detail?id=${id}` })
-}
-
-onMounted(() => {
-  const pages = getCurrentPages()
-  const current = pages[pages.length - 1]
-  const options = (current as any).options || {}
-  productId.value = parseInt(options.id || options.productId || '1')
-  loadData()
-})
-</script>
-
-<style lang="scss" scoped>
-.product-detail {
-  padding-bottom: 120rpx;
-}
-
-.product-swiper {
-  height: 750rpx;
-  image { width: 100%; height: 100%; }
-}
-
-.price-section {
-  background: $primary-color;
-  color: #fff;
-  padding: $spacing-base;
-  .sale-price {
-    font-size: 48rpx;
-    font-weight: bold;
-  }
-  .price {
-    font-size: $font-size-base;
-    text-decoration: line-through;
-    margin-left: $spacing-sm;
-    opacity: 0.7;
-  }
-}
-
-.info-section {
-  background: #fff;
-  padding: $spacing-base;
-  .product-name {
-    font-size: $font-size-xl;
-    font-weight: bold;
-  }
-  .meta {
-    display: flex;
-    gap: $spacing-lg;
-    color: $text-light;
-    font-size: $font-size-sm;
-    margin-top: $spacing-sm;
-  }
-}
-
-.sku-section {
-  display: flex;
-  align-items: center;
-  background: #fff;
-  padding: $spacing-base;
-  margin-top: $spacing-sm;
-  .label { color: $text-light; }
-  .value { flex: 1; margin-left: $spacing-sm; }
   .arrow { color: $text-light; }
 }
 
