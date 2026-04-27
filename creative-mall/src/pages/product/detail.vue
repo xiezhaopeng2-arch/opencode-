@@ -97,7 +97,7 @@
     <!-- SKU弹层 -->
     <SkuSelector 
       v-if="showSkuPopup" 
-      :product="product" 
+      :sku-groups="product.skuGroups || []" 
       @close="showSkuPopup = false"
       @confirm="onSkuConfirm"
     />
@@ -149,10 +149,18 @@ const couponDiscountAmount = ref(0)
 // 加载数据
 const loadData = async () => {
   try {
+    // 初始化用户store
+    userStore.init()
+    
     // 获取用户ID（这里简化处理，实际应该从登录状态获取）
     const userInfo = uni.getStorageSync('userInfo')
     if (userInfo) {
       userId.value = userInfo.id
+    }
+    
+    // 如果用户已登录，初始化购物车
+    if (userStore.isLoggedIn) {
+      cartStore.fetchCart()
     }
     
     const [detailRes, recommendRes] = await Promise.all([
@@ -196,6 +204,44 @@ const loadData = async () => {
       })
     }
     
+    // 处理SKU数据：转换为SkuSelector组件期望的格式
+    if (detailRes.skus && detailRes.skus.length > 0) {
+      // 提取所有规格选项
+      const specsMap: Record<string, {id: string, name: string}[]> = {}
+      
+      detailRes.skus.forEach((sku: any) => {
+        if (sku.attributes) {
+          Object.entries(sku.attributes).forEach(([key, value]) => {
+            if (!specsMap[key]) {
+              specsMap[key] = []
+            }
+            const optionId = `${key}-${value}`
+            if (!specsMap[key].some(opt => opt.id === optionId)) {
+              specsMap[key].push({
+                id: optionId,
+                name: value as string
+              })
+            }
+          })
+        }
+      })
+      
+      // 转换为skuGroups格式
+      const skuGroups = Object.entries(specsMap).map(([name, options]) => ({
+        id: name,
+        name,
+        options
+      }))
+      
+      detailRes.skuGroups = skuGroups
+      
+      // 默认选择第一个SKU
+      if (detailRes.skus.length > 0) {
+        selectedSku.value = detailRes.skus[0]
+        selectedSkuName.value = detailRes.skus[0].name
+      }
+    }
+    
     product.value = detailRes
     recommendProducts.value = processedRecommend
   } catch (e: any) {
@@ -221,9 +267,25 @@ const onTabClick = (id: number) => {
 }
 
 // SKU确认
-const onSkuConfirm = (sku: any) => {
-  selectedSkuName.value = sku.name
-  selectedSku.value = sku
+const onSkuConfirm = (selectedOptions: Record<string, string | number>) => {
+  // 根据选中的选项找到对应的SKU
+  if (product.value.skus && product.value.skus.length > 0) {
+    const matchedSku = product.value.skus.find((sku: any) => {
+      if (!sku.attributes) return false
+      
+      return Object.entries(selectedOptions).every(([groupId, optionId]) => {
+        // optionId格式是 "groupId-optionValue"
+        const optionValue = (optionId as string).split('-').slice(1).join('-')
+        return sku.attributes[groupId] === optionValue
+      })
+    })
+    
+    if (matchedSku) {
+      selectedSku.value = matchedSku
+      selectedSkuName.value = matchedSku.name
+    }
+  }
+  
   showSkuPopup.value = false
 }
 
