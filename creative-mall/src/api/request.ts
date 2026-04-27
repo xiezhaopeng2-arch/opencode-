@@ -25,7 +25,7 @@ const requestInterceptor = (config: RequestConfig): RequestConfig => {
   if (token) {
     config.header = {
       ...config.header,
-      Authorization: Bearer 
+      Authorization: `Bearer ${token}`
     }
   }
   return config
