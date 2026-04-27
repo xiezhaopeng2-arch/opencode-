@@ -1,4 +1,4 @@
-// API 请求封装
+﻿// API 请求封装
 
 interface RequestConfig {
   url: string
@@ -25,7 +25,7 @@ const requestInterceptor = (config: RequestConfig): RequestConfig => {
   if (token) {
     config.header = {
       ...config.header,
-      Authorization: `Bearer ${token}`
+      Authorization: Bearer 
     }
   }
   return config
@@ -34,18 +34,22 @@ const requestInterceptor = (config: RequestConfig): RequestConfig => {
 // 响应拦截器
 const responseInterceptor = <T>(response: UniApp.RequestSuccessCallbackResult): Response<T> => {
   const data = response.data as Response<T>
-  
+
   if (data.code === 0) {
     return data
   }
-  
+
   // 处理错误
   if (data.code === 401) {
-    // token 过期，跳转登录
     uni.removeStorageSync('token')
-    uni.navigateTo({ url: '/pages/user/index' })
+    uni.navigateTo({ url: '/pages/user/login' })
   }
   
+  if (data.code === 403) {
+    // 权限不足，可能是管理员token访问用户接口
+    uni.showToast({ title: '权限不足', icon: 'none' })
+  }
+
   throw new Error(data.message || '请求失败')
 }
 
