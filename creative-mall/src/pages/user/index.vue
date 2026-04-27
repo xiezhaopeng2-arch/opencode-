@@ -158,14 +158,8 @@ const loadAssets = async () => {
 }
 
 // 登录
-const onLogin = async () => {
-  try {
-    await userStore.login()
-    loadOrderCounts()
-    loadAssets()
-  } catch (e: any) {
-    uni.showToast({ title: '登录失败', icon: 'none' })
-  }
+const onLogin = () => {
+  uni.navigateTo({ url: '/pages/user/login' })
 }
 
 // 退出登录
