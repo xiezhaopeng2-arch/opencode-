@@ -1,6 +1,5 @@
-import { PrismaClient, Prisma } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { Prisma } from '@prisma/client';
+import { prisma } from '../utils/prisma';
 
 interface ProductQuery {
   categoryId?: number;
@@ -10,101 +9,43 @@ interface ProductQuery {
   sort?: string;
 }
 
-// Mock 商品数据
-const mockProducts = [
-  {
-    id: 1,
-    name: '壮锦挂件-吉祥如意',
-    subtitle: '精美壮锦挂件，传统工艺',
-    price: '268.00',
-    salePrice: '198.00',
-    image: 'https://example.com/products/1.jpg',
-    sales: 100,
-  },
-  {
-    id: 2,
-    name: '壮锦围巾-山水画卷',
-    subtitle: '手工编织壮锦围巾',
-    price: '398.00',
-    salePrice: '298.00',
-    image: 'https://example.com/products/2.jpg',
-    sales: 85,
-  },
-  {
-    id: 3,
-    name: '铜鼓摆件-盛世华章',
-    subtitle: '精铜铸造，收藏佳品',
-    price: '1280.00',
-    salePrice: '998.00',
-    image: 'https://example.com/products/3.jpg',
-    sales: 56,
-  },
-];
+interface SkuInput {
+  id?: number; // 如果有id表示更新，无id表示新建
+  name: string;
+  price: number;
+  stock: number;
+  skuCode?: string;
+  image?: string;
+  attributes?: Record<string, string>; // 如 {"颜色": "红色", "尺寸": "L"}
+}
 
-const mockProductDetail = {
-  id: 1,
-  name: '壮锦挂件-吉祥如意',
-  subtitle: '精美壮锦挂件，传统工艺',
-  price: '268.00',
-  salePrice: '198.00',
-  stock: 99,
-  sales: 100,
-  images: [
-    'https://example.com/products/1-1.jpg',
-    'https://example.com/products/1-2.jpg',
-    'https://example.com/products/1-3.jpg',
-  ],
-  content: '<p>壮锦挂件，采用传统壮锦工艺编织而成，图案精美，寓意吉祥。</p>',
-  tags: '送爸妈,送朋友,家居装饰',
-  categoryId: 1,
-  categoryName: '壮锦系列',
-  skus: [
-    {
-      id: 1,
-      name: '红色/标准',
-      price: '198.00',
-      stock: 50,
-      attributes: { color: '红色', size: '标准' },
-    },
-    {
-      id: 2,
-      name: '蓝色/标准',
-      price: '198.00',
-      stock: 30,
-      attributes: { color: '蓝色', size: '标准' },
-    },
-    {
-      id: 3,
-      name: '红色/加大',
-      price: '238.00',
-      stock: 19,
-      attributes: { color: '红色', size: '加大' },
-    },
-  ],
-  specs: [
-    { name: '颜色', values: ['红色', '蓝色'] },
-    { name: '尺寸', values: ['标准', '加大'] },
-  ],
-};
+interface CreateProductInput {
+  name: string;
+  categoryId: number;
+  subtitle?: string;
+  price: number;
+  salePrice: number;
+  stock?: number;
+  images?: string;
+  content?: string;
+  tags?: string;
+  status?: number;
+  skus?: SkuInput[];
+}
 
-const mockSkus = [
-  {
-    id: 1,
-    name: '红色/标准',
-    price: '198.00',
-    stock: 50,
-    image: 'https://example.com/skus/1-1.jpg',
-    attributes: { color: '红色', size: '标准' },
-  },
-  {
-    id: 2,
-    name: '蓝色/标准',
-    price: '198.00',
-    stock: 30,
-    image: 'https://example.com/skus/1-2.jpg',
-    attributes: { color: '蓝色', size: '标准' },
-  },
-];
+interface UpdateProductInput {
+  name?: string;
+  categoryId?: number;
+  subtitle?: string;
+  price?: number;
+  salePrice?: number;
+  stock?: number;
+  images?: string;
+  content?: string;
+  tags?: string;
+  status?: number;
+  skus?: SkuInput[];
+}
 
 export const productService = {
   async getProducts(params: ProductQuery) {
@@ -158,19 +99,6 @@ export const productService = {
       }),
       prisma.product.count({ where }),
     ]);
-
-    // 如果数据库无数据，返回 Mock
-    if (products.length === 0 && total === 0) {
-      return {
-        list: mockProducts,
-        pagination: {
-          page,
-          pageSize,
-          total: mockProducts.length,
-          totalPages: 1,
-        },
-      };
-    }
 
     const list = products.map((p) => ({
       ...p,
@@ -270,9 +198,8 @@ export const productService = {
       },
     });
 
-    // 如果数据库无数据，返回 Mock
     if (!product) {
-      return mockProductDetail;
+      return null;
     }
 
     // 解析 SKU 属性
@@ -323,11 +250,6 @@ export const productService = {
       where: { productId, status: 1 },
     });
 
-    // 如果数据库无数据，返回 Mock
-    if (skus.length === 0) {
-      return mockSkus;
-    }
-
     return skus.map((sku) => ({
       id: sku.id,
       name: sku.name,
@@ -357,16 +279,198 @@ export const productService = {
       },
     });
 
-    // 如果数据库无数据，返回 Mock
-    if (products.length === 0) {
-      return mockProducts.slice(0, limit);
-    }
-
     return products.map((p) => ({
       ...p,
       price: p.price.toString(),
       salePrice: p.salePrice.toString(),
       image: p.images ? JSON.parse(p.images)[0] : null,
     }));
+  },
+
+  // ========== Admin Methods ==========
+
+  async create(data: CreateProductInput) {
+    return prisma.product.create({
+      data: {
+        name: data.name,
+        categoryId: data.categoryId,
+        subtitle: data.subtitle || null,
+        price: data.price,
+        salePrice: data.salePrice,
+        stock: data.stock || 0,
+        images: data.images || '[]',
+        content: data.content || null,
+        tags: data.tags || null,
+        status: data.status || 1,
+        // 添加SKU关联创建
+        skus: {
+          create: data.skus?.map(sku => ({
+            name: sku.name,
+            price: sku.price,
+            stock: sku.stock,
+            skuCode: sku.skuCode || null,
+            image: sku.image || null,
+            attributes: sku.attributes ? JSON.stringify(sku.attributes) : null,
+            status: 1,
+          })) || []
+        }
+      },
+      include: {
+        skus: true,
+      }
+    });
+  },
+
+  async update(id: number, data: UpdateProductInput) {
+    // 1. 更新商品基本信息
+    const product = await prisma.product.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.categoryId !== undefined && { categoryId: data.categoryId }),
+        ...(data.subtitle !== undefined && { subtitle: data.subtitle }),
+        ...(data.price !== undefined && { price: data.price }),
+        ...(data.salePrice !== undefined && { salePrice: data.salePrice }),
+        ...(data.stock !== undefined && { stock: data.stock }),
+        ...(data.images !== undefined && { images: data.images }),
+        ...(data.content !== undefined && { content: data.content }),
+        ...(data.tags !== undefined && { tags: data.tags }),
+        ...(data.status !== undefined && { status: data.status }),
+      },
+      include: {
+        skus: true,
+      }
+    });
+    
+    // 2. 处理SKU
+    if (data.skus) {
+      await this.updateProductSkus(id, data.skus);
+    }
+    
+    // 3. 返回更新后的商品（包含SKU）
+    return prisma.product.findUnique({
+      where: { id },
+      include: {
+        skus: true,
+      }
+    });
+  },
+  
+  private async updateProductSkus(productId: number, skuData: SkuInput[]) {
+    // 获取现有SKU
+    const existingSkus = await prisma.productSku.findMany({
+      where: { productId }
+    });
+    
+    // 处理每个SKU
+    for (const skuInput of skuData) {
+      if (skuInput.id) {
+        // 更新现有SKU
+        await prisma.productSku.update({
+          where: { id: skuInput.id },
+          data: {
+            name: skuInput.name,
+            price: skuInput.price,
+            stock: skuInput.stock,
+            skuCode: skuInput.skuCode || null,
+            image: skuInput.image || null,
+            attributes: skuInput.attributes ? JSON.stringify(skuInput.attributes) : null,
+          }
+        });
+      } else {
+        // 创建新SKU
+        await prisma.productSku.create({
+          data: {
+            productId,
+            name: skuInput.name,
+            price: skuInput.price,
+            stock: skuInput.stock,
+            skuCode: skuInput.skuCode || null,
+            image: skuInput.image || null,
+            attributes: skuInput.attributes ? JSON.stringify(skuInput.attributes) : null,
+            status: 1,
+          }
+        });
+      }
+    }
+    
+    // 删除未在skuData中出现的SKU
+    const skuIds = skuData.filter(s => s.id).map(s => s.id);
+    const toDelete = existingSkus.filter(es => !skuIds.includes(es.id));
+    if (toDelete.length > 0) {
+      await prisma.productSku.deleteMany({
+        where: { id: { in: toDelete.map(s => s.id) } }
+      });
+    }
+  },
+
+  async delete(id: number) {
+    return prisma.product.update({
+      where: { id },
+      data: { isDelete: true },
+    });
+  },
+
+  async updateStatus(id: number, status: number) {
+    return prisma.product.update({
+      where: { id },
+      data: { status },
+    });
+  },
+
+  async getAdminProductList(params: {
+    keyword?: string;
+    status?: number;
+    categoryId?: number;
+    page: number;
+    pageSize: number;
+  }) {
+    const { keyword, status, categoryId, page, pageSize = 10 } = params;
+
+    const where: Prisma.ProductWhereInput = {
+      isDelete: false,
+    };
+
+    if (status !== undefined) {
+      where.status = status;
+    }
+
+    if (categoryId) {
+      where.categoryId = categoryId;
+    }
+
+    if (keyword) {
+      where.name = { contains: keyword };
+    }
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          category: {
+            select: { name: true },
+          },
+        },
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    return {
+      list: products.map((p) => ({
+        ...p,
+        price: p.price.toString(),
+        salePrice: p.salePrice.toString(),
+        categoryName: p.category?.name,
+      })),
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    };
   },
 };
