@@ -97,6 +97,38 @@
       }
     },
     {
+      "path": "pages/user/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/email-login",
+      "style": {
+        "navigationBarTitleText": "账户密码登录",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/register",
+      "style": {
+        "navigationBarTitleText": "注册账号",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/user/reset-password",
+      "style": {
+        "navigationBarTitleText": "找回密码",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/points/index",
       "style": {
         "navigationBarTitleText": "我的积分",

@@ -1,8 +1,6 @@
 import { Context } from 'koa';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../utils/prisma';
 import { success, fail } from '../../utils/response';
-
-const prisma = new PrismaClient();
 
 // 获取优惠券模板列表
 export const getCouponTemplateList = async (ctx: Context) => {

@@ -23,7 +23,7 @@
         <view class="section-title">商品信息</view>
         <view class="goods-list">
           <view class="goods-item" v-for="item in order.items" :key="item.id">
-            <image class="goods-image" :src="item.image" mode="aspectFill" />
+            <image class="goods-image" :class="{ 'no-image': !item.image }" :src="item.image" mode="aspectFill" />
             <view class="goods-info">
               <text class="goods-name">{{ item.productName }}</text>
               <text class="goods-sku" v-if="item.skuName">{{ item.skuName }}</text>
@@ -202,6 +202,18 @@ const fetchOrderDetail = async () => {
     }
     
     const data = await getOrderDetail(parseInt(orderId))
+    
+    // 处理图片URL：拼接完整的后端地址，确保在任何环境下都能正确加载
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+    if (data && data.items) {
+      data.items = data.items.map(item => ({
+        ...item,
+        image: item.image && !item.image.startsWith('http') && baseUrl
+          ? `${baseUrl.replace(/\/$/, '')}/${item.image.replace(/^\//, '')}`
+          : item.image
+      }))
+    }
+    
     order.value = data
   } catch (error) {
     console.error('获取订单详情失败:', error)
@@ -426,6 +438,10 @@ onMounted(() => {
         height: 160rpx;
         border-radius: 8rpx;
         margin-right: 20rpx;
+        
+        &.no-image {
+          background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+        }
       }
       
       .goods-info {

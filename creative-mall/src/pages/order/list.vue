@@ -49,7 +49,7 @@
         
         <view class="goods-list">
           <view class="goods-item" v-for="item in order.items" :key="item.id">
-            <image class="goods-image" :src="item.image" mode="aspectFill" />
+            <image class="goods-image" :class="{ 'no-image': !item.image }" :src="item.image" mode="aspectFill" />
             <view class="goods-info">
               <text class="goods-name">{{ item.productName }}</text>
               <text class="goods-sku" v-if="item.skuName">{{ item.skuName }}</text>
@@ -95,6 +95,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { getOrders, cancelOrder, confirmOrder } from '@/api/order'
 
 const orders = ref<any[]>([])
@@ -116,6 +117,20 @@ const loadOrders = async (reset = false) => {
       page: reset ? 1 : page.value,
       pageSize: pageSize.value
     })
+    
+    // 处理图片URL，拼接基础URL（使用与 request.ts 一致的默认值）
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000'
+    if (res.list && res.list.length > 0) {
+      res.list = res.list.map(order => ({
+        ...order,
+        items: order.items.map(item => ({
+          ...item,
+          image: item.image && !item.image.startsWith('http')
+            ? `${baseUrl.replace(/\/$/, '')}/${item.image.replace(/^\//, '')}`
+            : item.image
+        }))
+      }))
+    }
     
     if (reset) {
       orders.value = res.list
@@ -207,12 +222,21 @@ onMounted(() => {
   
   loadOrders(true)
 })
+
+onShow(() => {
+  // 页面显示时刷新订单列表（从支付页返回时）
+  if (orders.value.length > 0) {
+    loadOrders(true)
+  }
+})
 </script>
 
 <style lang="scss" scoped>
+@import '@/styles/design-tokens.scss';
+
 .order-list-page {
   min-height: 100vh;
-  background: $bg-color;
+  background: $color-bg-page;
 }
 
 .status-tabs {
@@ -231,12 +255,12 @@ onMounted(() => {
     
     text {
       font-size: $font-size-base;
-      color: $text-light;
+      color: $color-text-secondary;
     }
     
     &.active {
       text {
-        color: $primary-color;
+        color: $color-primary;
         font-weight: bold;
       }
       
@@ -248,7 +272,7 @@ onMounted(() => {
         transform: translateX(-50%);
         width: 60rpx;
         height: 4rpx;
-        background: $primary-color;
+        background: $color-primary;
         border-radius: 2rpx;
       }
     }
@@ -271,19 +295,19 @@ onMounted(() => {
     justify-content: space-between;
     align-items: center;
     padding: $spacing-base;
-    border-bottom: 1rpx solid $border-color;
+    border-bottom: 1rpx solid $color-border-light;
     
     .order-no {
       font-size: $font-size-sm;
-      color: $text-light;
+      color: $color-text-secondary;
     }
     
     .order-status {
       font-size: $font-size-sm;
-      &.status-1 { color: $warning-color; }
-      &.status-2 { color: $primary-color; }
-      &.status-3 { color: $success-color; }
-      &.status-4 { color: $text-light; }
+      &.status-1 { color: $color-warning; }
+      &.status-2 { color: $color-primary; }
+      &.status-3 { color: $color-success; }
+      &.status-4 { color: $color-text-secondary; }
     }
   }
   
@@ -300,7 +324,11 @@ onMounted(() => {
         width: 160rpx;
         height: 160rpx;
         border-radius: $radius-sm;
-        background: $bg-color;
+        background: $color-bg-page;
+        
+        &.no-image {
+          background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+        }
       }
       
       .goods-info {
@@ -311,7 +339,7 @@ onMounted(() => {
         
         .goods-name {
           font-size: $font-size-base;
-          color: $text-color;
+          color: $color-text-primary;
           display: -webkit-box;
           -webkit-line-clamp: 2;
           -webkit-box-orient: vertical;
@@ -320,7 +348,7 @@ onMounted(() => {
         
         .goods-sku {
           font-size: $font-size-sm;
-          color: $text-light;
+          color: $color-text-secondary;
           margin-top: $spacing-xs;
         }
         
@@ -332,13 +360,13 @@ onMounted(() => {
           
           .price {
             font-size: $font-size-base;
-            color: $price-color;
+            color: $color-price;
             font-weight: bold;
           }
           
           .quantity {
             font-size: $font-size-sm;
-            color: $text-light;
+            color: $color-text-secondary;
           }
         }
       }
@@ -350,17 +378,17 @@ onMounted(() => {
     justify-content: space-between;
     align-items: center;
     padding: $spacing-base;
-    border-top: 1rpx solid $border-color;
+    border-top: 1rpx solid $color-border-light;
     
     .total-info {
       .total-label {
         font-size: $font-size-sm;
-        color: $text-light;
+        color: $color-text-secondary;
       }
       
       .total-amount {
         font-size: $font-size-lg;
-        color: $price-color;
+        color: $color-price;
         font-weight: bold;
         margin-left: $spacing-xs;
       }
@@ -376,12 +404,12 @@ onMounted(() => {
         font-size: $font-size-sm;
         
         &.btn-default {
-          border: 1rpx solid $border-color;
-          color: $text-color;
+          border: 1rpx solid $color-border-light;
+          color: $color-text-primary;
         }
         
         &.btn-primary {
-          background: $primary-color;
+          background: $color-primary;
           color: #fff;
         }
       }
@@ -403,7 +431,7 @@ onMounted(() => {
   
   text {
     font-size: $font-size-base;
-    color: $text-light;
+    color: $color-text-secondary;
   }
 }
 
@@ -414,7 +442,7 @@ onMounted(() => {
   
   text {
     font-size: $font-size-sm;
-    color: $text-light;
+    color: $color-text-secondary;
   }
 }
 </style>

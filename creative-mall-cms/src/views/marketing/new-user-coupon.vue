@@ -340,10 +340,8 @@ const fetchTemplateList = async () => {
       page: pagination.page,
       pageSize: pagination.pageSize
     })
-    if (res.success) {
-      templateList.value = res.data.list
-      pagination.total = res.data.total
-    }
+    templateList.value = res.list
+    pagination.total = res.total
   } catch (error) {
     console.error('获取模板列表失败:', error)
     ElMessage.error('获取模板列表失败')
@@ -424,11 +422,9 @@ const handleSubmit = async () => {
       res = await updateCouponTemplate(formData.id, data)
     }
     
-    if (res.success) {
-      ElMessage.success(dialogType.value === 'create' ? '创建成功' : '更新成功')
-      dialogVisible.value = false
-      fetchTemplateList()
-    }
+    ElMessage.success(dialogType.value === 'create' ? '创建成功' : '更新成功')
+    dialogVisible.value = false
+    fetchTemplateList()
   } catch (error) {
     console.error('提交失败:', error)
     ElMessage.error('提交失败')

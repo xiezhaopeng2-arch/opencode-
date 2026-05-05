@@ -1,9 +1,7 @@
-import { PrismaClient } from '@prisma/client';
-import axios from 'axios';
-import crypto from 'crypto';
+import { prisma } from '../utils/prisma';
 import { PaymentStatus } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import crypto from 'crypto';
+import axios from 'axios';
 
 // 微信支付配置
 const WX_PAY_CONFIG = {

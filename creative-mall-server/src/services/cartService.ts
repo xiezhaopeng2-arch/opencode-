@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
-
+import { prisma } from '../utils/prisma';
 export const cartService = {
   async getCart(userId: number) {
     const items = await prisma.cart.findMany({
@@ -32,7 +30,16 @@ export const cartService = {
         skuId: item.skuId,
         productName: item.product.name,
         skuName: item.sku?.name ?? null,
-        image: item.sku?.image ?? (JSON.parse(item.product.images)[0] ?? ''),
+        image: item.sku?.image ?? (() => {
+          try {
+            const raw = item.product.images;
+            if (!raw || raw.trim() === '') return '';
+            const images = JSON.parse(raw);
+            return images[0] ?? '';
+          } catch {
+            return '';
+          }
+        })(),
         price: String(price),
         stock: item.sku?.stock ?? item.product.stock,
         quantity: item.quantity,
@@ -78,23 +85,45 @@ export const cartService = {
   },
 
   async updateQuantity(id: number, userId: number, quantity: number) {
+    // 1. 先用 findFirst 确认这条购物车记录属于该用户
+    const cart = await prisma.cart.findFirst({
+      where: { id, userId }
+    });
+    if (!cart) throw new Error('购物车记录不存在');
+
     if (quantity === 0) {
-      await prisma.cart.delete({ where: { id, userId } });
+      // 2. 然后用主键删除
+      await prisma.cart.delete({ where: { id } });
       return null;
     }
+    // 2. 然后用主键更新
     return prisma.cart.update({
-      where: { id, userId },
+      where: { id },
       data: { quantity }
     });
   },
 
   async remove(id: number, userId: number) {
-    return prisma.cart.delete({ where: { id, userId } });
+    // 1. 先用 findFirst 确认这条购物车记录属于该用户
+    const cart = await prisma.cart.findFirst({
+      where: { id, userId }
+    });
+    if (!cart) throw new Error('购物车记录不存在');
+
+    // 2. 然后用主键删除
+    return prisma.cart.delete({ where: { id } });
   },
 
   async toggleSelect(id: number, userId: number, selected: boolean) {
+    // 1. 先用 findFirst 确认这条购物车记录属于该用户
+    const cart = await prisma.cart.findFirst({
+      where: { id, userId }
+    });
+    if (!cart) throw new Error('购物车记录不存在');
+
+    // 2. 然后用主键更新
     return prisma.cart.update({
-      where: { id, userId },
+      where: { id },
       data: { selected }
     });
   },

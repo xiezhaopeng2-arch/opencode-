@@ -1,19 +1,64 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../utils/prisma';
+import { OrderStatus, OrderStatusEvent, DEFAULT_TRANSITIONS, STATUS_INFO } from './stateMachine/orderStatusEnums';
 import { generateOrderNo } from '../utils/orderNo';
-import { pointService } from './pointService';
 
-const prisma = new PrismaClient();
+// 使用 orderStatusEnums.ts 中的 OrderStatus 枚举
+const STATUS_TEXT: Record<OrderStatus, string> = {
+  [OrderStatus.PENDING_PAYMENT]: '待支付',
+  [OrderStatus.PENDING_SHIP]: '待发货',
+  [OrderStatus.PENDING_RECEIVE]: '待收货',
+  [OrderStatus.COMPLETED]: '已完成',
+  [OrderStatus.CANCELLED]: '已取消',
+  [OrderStatus.REFUNDING]: '退款中',
+  [OrderStatus.REFUNDED]: '已退款'
+};
 
-// Order status constants (Prisma doesn't export enum, using literal)
-const ORDER_STATUS = {
-  PENDING_PAYMENT: 1,
-  PENDING_SHIP: 2,
-  PENDING_RECEIVE: 3,
-  COMPLETED: 4,
-  CANCELLED: 5,
-  REFUNDING: 6,
-  REFUNDED: 7,
-} as const;
+function validateStateTransition(
+  fromStatus: number,
+  event: OrderStatusEvent
+): boolean {
+  return DEFAULT_TRANSITIONS.some(
+    t => t.from === fromStatus && t.event === event
+  );
+}
+
+function getStatusFromEvent(event: OrderStatusEvent): OrderStatus | null {
+  const mapping: Record<OrderStatusEvent, OrderStatus> = {
+    [OrderStatusEvent.PAY]: OrderStatus.PENDING_SHIP,
+    [OrderStatusEvent.SHIP]: OrderStatus.PENDING_RECEIVE,
+    [OrderStatusEvent.RECEIVE]: OrderStatus.COMPLETED,
+    [OrderStatusEvent.CANCEL]: OrderStatus.CANCELLED,
+    [OrderStatusEvent.TIMEOUT]: OrderStatus.CANCELLED,
+    [OrderStatusEvent.APPLY_REFUND]: OrderStatus.REFUNDING,
+    [OrderStatusEvent.APPROVE_REFUND]: OrderStatus.REFUNDED,
+    [OrderStatusEvent.REJECT_REFUND]: OrderStatus.PENDING_SHIP,
+  };
+  return mapping[event] ?? null;
+}
+
+interface OrderItemData {
+  productId: number;
+  skuId: number | null;
+  productName: string;
+  skuName: string | null;
+  image: string;
+  price: number;
+  quantity: number;
+  totalPrice: number;
+}
+
+interface CreateOrderParams {
+  addressId: number;
+  items: { productId: number; skuId: number | null; quantity: number }[];
+  couponId?: number | null;
+  remark?: string;
+}
+
+interface GetOrdersParams {
+  status?: number;
+  page: number;
+  pageSize: number;
+}
 
 export const orderService = {
   async createOrder(userId: number, data: {
@@ -129,7 +174,7 @@ export const orderService = {
        data: {
          orderNo: generateOrderNo(),
          userId,
-         status: ORDER_STATUS.PENDING_PAYMENT,
+         status: OrderStatus.PENDING_PAYMENT,
          totalAmount,
          freightAmount,
          discountAmount,
@@ -191,19 +236,15 @@ export const orderService = {
       prisma.order.count({ where })
     ]);
 
-    const statusText: Record<number, string> = {
-      1: '待支付', 2: '待发货', 3: '待收货', 4: '已完成',
-      5: '已取消', 6: '退款中', 7: '已退款'
-    };
-
     return {
       list: list.map(o => ({
         id: o.id,
         orderNo: o.orderNo,
         status: o.status,
-        statusText: statusText[o.status] || '未知',
+        statusText: STATUS_TEXT[o.status] || '未知',
         totalAmount: String(o.totalAmount),
         payAmount: String(o.payAmount),
+        items: o.items,
         itemCount: o.items.reduce((sum: number, i: any) => sum + i.quantity, 0),
         createdAt: o.createdAt.toISOString(),
         expireTime: o.status === 1
@@ -263,7 +304,11 @@ export const orderService = {
   async cancelOrder(userId: number, orderId: number) {
     const order = await prisma.order.findFirst({ where: { id: orderId, userId } });
     if (!order) throw new Error('订单不存在');
-    if (order.status !== ORDER_STATUS.PENDING_PAYMENT) throw new Error('只有待支付订单可以取消');
+    
+    // 状态机校验：只有待支付状态可以取消
+    if (!validateStateTransition(order.status, OrderStatusEvent.CANCEL)) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法取消订单`);
+    }
 
     // 恢复库存
     const items = await prisma.orderItem.findMany({ where: { orderId } });
@@ -316,7 +361,7 @@ export const orderService = {
     return prisma.order.update({
       where: { id: orderId },
       data: { 
-        status: ORDER_STATUS.CANCELLED,
+        status: OrderStatus.CANCELLED,
         timeoutStatus: 'cancelled',
       }
     });
@@ -325,16 +370,23 @@ export const orderService = {
   async payOrder(userId: number, orderId: number, payType: number) {
     const order = await prisma.order.findFirst({ where: { id: orderId, userId } });
     if (!order) throw new Error('订单不存在');
-    if (order.status !== ORDER_STATUS.PENDING_PAYMENT) throw new Error('订单状态不正确');
+    
+    // 状态机校验：只有待支付状态可以支付
+    if (!validateStateTransition(order.status, OrderStatusEvent.PAY)) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法进行支付操作`);
+    }
     
     // 检查是否过期（30分钟）
     const expireTime = new Date(order.createdAt.getTime() + 30 * 60 * 1000);
     if (new Date() > expireTime) throw new Error('订单已过期');
 
-    // 更新订单超时状态为已支付
+    // 实际更新订单状态为待发货（支付完成后）
     await prisma.order.update({
       where: { id: orderId },
       data: {
+        status: OrderStatus.PENDING_SHIP,
+        payTime: new Date(),
+        payType,
         timeoutStatus: 'paid',
       },
     });
@@ -354,15 +406,16 @@ export const orderService = {
   async confirmReceive(userId: number, orderId: number) {
     const order = await prisma.order.findFirst({ where: { id: orderId, userId } });
     if (!order) throw new Error('订单不存在');
-    if (order.status !== ORDER_STATUS.PENDING_RECEIVE) throw new Error('只有待收货订单可以确认收货');
+    
+    // 状态机校验：只有待收货状态可以确认收货
+    if (!validateStateTransition(order.status, OrderStatusEvent.RECEIVE)) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法确认收货`);
+    }
 
     const updated = await prisma.order.update({
       where: { id: orderId },
-      data: { status: ORDER_STATUS.COMPLETED, receiveTime: new Date() }
+      data: { status: OrderStatus.COMPLETED, receiveTime: new Date() }
     });
-
-    // 发放积分（通过 pointService，含上限控制和流水记录）
-    await pointService.awardPoints(userId, orderId, Number(order.payAmount), order.orderNo);
 
     return updated;
   },
@@ -370,13 +423,204 @@ export const orderService = {
   async applyRefund(userId: number, orderId: number, reason: string) {
     const order = await prisma.order.findFirst({ where: { id: orderId, userId } });
     if (!order) throw new Error('订单不存在');
-    if (order.status !== ORDER_STATUS.PENDING_SHIP && order.status !== ORDER_STATUS.PENDING_RECEIVE) {
-      throw new Error('该状态订单无法申请退款');
+    
+    // 状态机校验：待发货或待收货状态可以申请退款
+    if (!validateStateTransition(order.status, OrderStatusEvent.APPLY_REFUND)) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法申请退款`);
     }
 
     return prisma.order.update({
       where: { id: orderId },
-      data: { status: ORDER_STATUS.REFUNDING }
+      data: { status: OrderStatus.REFUNDING }
     });
+  },
+
+  // ==================== 管理员操作 ====================
+  
+  async adminShipOrder(orderId: number, adminId: number, expressNo: string) {
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) throw new Error('订单不存在');
+    
+    // 状态机校验：只有待发货状态可以发货
+    if (!validateStateTransition(order.status, OrderStatusEvent.SHIP)) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法发货`);
+    }
+
+    return prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: OrderStatus.PENDING_RECEIVE,
+        shippingTime: new Date(),
+      }
+    });
+  },
+
+  async adminApproveRefund(orderId: number, adminId: number, approved: boolean, reason?: string) {
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) throw new Error('订单不存在');
+    
+    // 状态机校验：只有退款中状态可以审核
+    if (order.status !== OrderStatus.REFUNDING) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法处理退款`);
+    }
+
+    const newStatus = approved 
+      ? OrderStatus.REFUNDED 
+      : OrderStatus.PENDING_SHIP;
+    const event = approved 
+      ? OrderStatusEvent.APPROVE_REFUND 
+      : OrderStatusEvent.REJECT_REFUND;
+
+    // 恢复库存（如果拒绝退款）
+    if (!approved) {
+      const items = await prisma.orderItem.findMany({ where: { orderId } });
+      for (const item of items) {
+        if (item.skuId) {
+          await prisma.productSku.update({
+            where: { id: item.skuId },
+            data: { stock: { increment: item.quantity } }
+          });
+        } else {
+          await prisma.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } }
+          });
+        }
+      }
+    }
+
+    return prisma.order.update({
+      where: { id: orderId },
+      data: { status: newStatus }
+    });
+  },
+
+  async adminCancelOrder(orderId: number, adminId: number, reason?: string) {
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) throw new Error('订单不存在');
+    
+    // 管理员可以取消待支付或待发货状态的订单
+    const cancellableStatuses: OrderStatus[] = [OrderStatus.PENDING_PAYMENT, OrderStatus.PENDING_SHIP];
+    if (!cancellableStatuses.includes(order.status as OrderStatus)) {
+      throw new Error(`当前状态「${STATUS_TEXT[order.status]}」无法取消`);
+    }
+
+    // 恢复库存
+    const items = await prisma.orderItem.findMany({ where: { orderId } });
+    for (const item of items) {
+      if (item.skuId) {
+        await prisma.productSku.update({
+          where: { id: item.skuId },
+          data: { stock: { increment: item.quantity } }
+        });
+      } else {
+        await prisma.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } }
+        });
+      }
+    }
+
+    return prisma.order.update({
+      where: { id: orderId },
+      data: { 
+        status: OrderStatus.CANCELLED,
+        timeoutStatus: 'cancelled',
+      }
+    });
+  },
+
+  async getAllOrders(params: { 
+    orderNo?: string; 
+    status?: number; 
+    page: number; 
+    pageSize: number 
+  }) {
+    const where: any = {};
+    if (params.orderNo) where.orderNo = { contains: params.orderNo };
+    if (params.status) where.status = params.status;
+
+    const [list, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (params.page - 1) * params.pageSize,
+        take: params.pageSize,
+        include: { items: true }
+      }),
+      prisma.order.count({ where })
+    ]);
+
+    return {
+      list: list.map(o => ({
+        id: o.id,
+        orderNo: o.orderNo,
+        status: o.status,
+        statusText: STATUS_TEXT[o.status] || '未知',
+        totalAmount: String(o.totalAmount),
+        freightAmount: String(o.freightAmount),
+        discountAmount: String(o.discountAmount),
+        payAmount: String(o.payAmount),
+        receiver: o.receiver,
+        phone: o.phone,
+        address: `${o.province}${o.city}${o.district}${o.address}`,
+        remark: o.remark || '',
+        items: o.items.map(i => ({
+          id: i.id,
+          productName: i.productName,
+          skuName: i.skuName,
+          image: i.image,
+          price: String(i.price),
+          quantity: i.quantity,
+          totalPrice: String(i.totalPrice)
+        })),
+        createdAt: o.createdAt.toISOString(),
+        payTime: o.payTime?.toISOString() || null,
+        shippingTime: o.shippingTime?.toISOString() || null,
+        expressNo: (o as any).expressNo || null
+      })),
+      pagination: {
+        page: params.page,
+        pageSize: params.pageSize,
+        total,
+        totalPages: Math.ceil(total / params.pageSize)
+      }
+    };
+  },
+
+  async getOrderDetailByAdmin(orderId: number) {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true }
+    });
+    if (!order) return null;
+
+    return {
+      id: order.id,
+      orderNo: order.orderNo,
+      status: order.status,
+      statusText: STATUS_TEXT[order.status] || '未知',
+      totalAmount: String(order.totalAmount),
+      freightAmount: String(order.freightAmount),
+      discountAmount: String(order.discountAmount),
+      payAmount: String(order.payAmount),
+      receiver: order.receiver,
+      phone: order.phone,
+      address: `${order.province}${order.city}${order.district}${order.address}`,
+      remark: order.remark || '',
+      items: order.items.map(i => ({
+        id: i.id,
+        productName: i.productName,
+        skuName: i.skuName,
+        image: i.image,
+        price: String(i.price),
+        quantity: i.quantity,
+        totalPrice: String(i.totalPrice)
+      })),
+      createdAt: order.createdAt.toISOString(),
+      payTime: order.payTime?.toISOString() || null,
+      shippingTime: order.shippingTime?.toISOString() || null,
+      expressNo: (order as any).expressNo || null
+    };
   }
 };

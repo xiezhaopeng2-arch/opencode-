@@ -235,10 +235,8 @@ const loadRuleList = async () => {
       pageSize: pagination.pageSize
     }
     const res = await getPointsRuleList(params)
-    if (res.success) {
-      ruleList.value = res.data.list
-      pagination.total = res.data.pagination.total
-    }
+    ruleList.value = res.list
+    pagination.total = res.pagination.total
   } catch (error) {
     console.error('加载积分规则列表失败:', error)
     ElMessage.error('加载积分规则列表失败')

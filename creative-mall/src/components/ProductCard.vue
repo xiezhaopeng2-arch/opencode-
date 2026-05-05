@@ -1,5 +1,5 @@
 <template>
-  <view class="product-card">
+  <view class="product-card" @click="goToDetail">
     <view class="product-image">
       <image :src="product.image" mode="aspectFill" />
     </view>
@@ -24,12 +24,18 @@ interface Product {
   originalPrice?: number
 }
 
-defineProps({
+const props = defineProps({
   product: {
     type: Object as PropType<Product>,
     required: true
   }
 })
+
+const goToDetail = () => {
+  if (props.product.id) {
+    uni.navigateTo({ url: `/pages/product/detail?id=${props.product.id}` })
+  }
+}
 </script>
 
 <style lang="scss" scoped>

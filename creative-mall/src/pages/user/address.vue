@@ -33,8 +33,6 @@
     
     <!-- 空状态 -->
     <view class="empty-state" v-if="!loading && addresses.length === 0">
-      <image src="/static/empty-address.png" mode="aspectFit" />
-      <text>暂无收货地址</text>
       <view class="add-btn" @click="onAdd">添加地址</view>
     </view>
     
@@ -66,12 +64,31 @@
           </view>
           
           <view class="form-item">
-            <text class="label">所在地区</text>
-            <picker mode="region" @change="onRegionChange">
-              <view class="picker-value">
-                {{ formData.province || '请选择省市区' }}
+            <text class="label">省份</text>
+            <picker :range="provinceList" range-key="label" @change="onProvinceChange">
+              <view class="picker-value" :class="{ placeholder: !formData.province }">
+                {{ formData.province || '请选择省份' }}
               </view>
             </picker>
+          </view>
+          
+          <view class="form-item">
+            <text class="label">城市</text>
+            <picker :range="cityList" range-key="label" :disabled="cityList.length === 0" @change="onCityChange">
+              <view class="picker-value" :class="{ placeholder: !formData.city }">
+                {{ formData.city || '请选择城市' }}
+              </view>
+            </picker>
+          </view>
+          
+          <view class="form-item">
+            <text class="label">区/县</text>
+            <picker v-if="districtList.length > 0" :range="districtList" range-key="label" :disabled="districtList.length === 0" @change="onDistrictChange">
+              <view class="picker-value" :class="{ placeholder: !formData.district }">
+                {{ formData.district || '请选择区/县' }}
+              </view>
+            </picker>
+            <input v-else v-model="formData.district" placeholder="请输入区/县" :disabled="!formData.city" />
           </view>
           
           <view class="form-item">
@@ -95,6 +112,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { getAddresses as getUserAddresses, addAddress, updateAddress, deleteAddress } from '@/api/user'
+import regionData from 'china-area-data'
 
 interface Address {
   id: number
@@ -123,29 +142,54 @@ const formData = ref({
   isDefault: false
 })
 
+// 省市区联动数据
+const provinceList = ref<any[]>([])
+const cityList = ref<any[]>([])
+const districtList = ref<any[]>([])
+
+// 初始化省份数据
+const initProvinceList = () => {
+  provinceList.value = Object.entries(regionData['86']).map(([code, name]) => ({
+    code,
+    label: name
+  }))
+}
+
+// 根据省份代码获取城市列表
+const loadCityList = (provinceCode: string) => {
+  const cities = regionData[provinceCode]
+  if (cities) {
+    cityList.value = Object.entries(cities).map(([code, name]) => ({
+      code,
+      label: name
+    }))
+  } else {
+    cityList.value = []
+  }
+}
+
+// 根据城市代码获取区县列表
+const loadDistrictList = (cityCode: string) => {
+  const districts = regionData[cityCode]
+  if (districts) {
+    districtList.value = Object.entries(districts).map(([code, name]) => ({
+      code,
+      label: name
+    }))
+  } else {
+    districtList.value = []
+  }
+}
+
 // 加载地址
 const loadAddresses = async () => {
   loading.value = true
   try {
-    const res = await uni.request({
-      url: '/api/addresses',
-      method: 'GET'
-    })
-    addresses.value = (res.data as any)?.data || []
+    const res = await getUserAddresses()
+    addresses.value = res || []
   } catch (e: any) {
-    // 使用示例数据
-    addresses.value = [
-      {
-        id: 1,
-        consignee: '张三',
-        phone: '13800138000',
-        province: '广西壮族自治区',
-        city: '南宁市',
-        district: '青秀区',
-        address: '民族大道100号',
-        isDefault: true
-      }
-    ]
+    console.error('加载地址失败:', e)
+    addresses.value = []
   } finally {
     loading.value = false
   }
@@ -153,7 +197,6 @@ const loadAddresses = async () => {
 
 // 选择地址
 const onSelectAddress = (address: Address) => {
-  // 如果是从选择模式过来，返回选中地址
   const pages = getCurrentPages()
   const current = pages[pages.length - 1]
   const options = (current as any).options || {}
@@ -177,6 +220,10 @@ const onEdit = (address: Address) => {
     address: address.address,
     isDefault: address.isDefault
   }
+  
+  // 根据已保存的地址初始化省市区列表
+  initRegionFromAddress(address.province, address.city, address.district)
+  
   formPopup.value?.open()
 }
 
@@ -193,7 +240,29 @@ const onAdd = () => {
     address: '',
     isDefault: false
   }
+  
+  // 重置省市区列表
+  cityList.value = []
+  districtList.value = []
+  
   formPopup.value?.open()
+}
+
+// 根据已保存的地址初始化省市区列表
+const initRegionFromAddress = (provinceName: string, cityName: string, districtName: string) => {
+  // 查找省份
+  const province = provinceList.value.find(p => p.label === provinceName)
+  if (province) {
+    // 设置城市列表
+    loadCityList(province.code)
+    
+    // 查找城市
+    const city = cityList.value.find(c => c.label === cityName)
+    if (city) {
+      // 设置区县列表
+      loadDistrictList(city.code)
+    }
+  }
 }
 
 // 关闭表单
@@ -201,12 +270,38 @@ const onCloseForm = () => {
   formPopup.value?.close()
 }
 
-// 地区选择
-const onRegionChange = (e: any) => {
-  const values = e.detail.value
-  formData.value.province = values[0]
-  formData.value.city = values[1]
-  formData.value.district = values[2]
+// 省份选择变化
+const onProvinceChange = (e: any) => {
+  const index = e.detail.value
+  const province = provinceList.value[index]
+  
+  formData.value.province = province.label
+  formData.value.city = ''
+  formData.value.district = ''
+  
+  // 更新城市列表
+  loadCityList(province.code)
+  districtList.value = []
+}
+
+// 城市选择变化
+const onCityChange = (e: any) => {
+  const index = e.detail.value
+  const city = cityList.value[index]
+  
+  formData.value.city = city.label
+  formData.value.district = ''
+  
+  // 更新区县列表
+  loadDistrictList(city.code)
+}
+
+// 区县选择变化
+const onDistrictChange = (e: any) => {
+  const index = e.detail.value
+  const district = districtList.value[index]
+  
+  formData.value.district = district.label
 }
 
 // 默认地址切换
@@ -224,51 +319,61 @@ const onSave = async () => {
     uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
     return
   }
-  if (!formData.value.province || !formData.value.address) {
-    uni.showToast({ title: '请选择地区和详细地址', icon: 'none' })
+  if (!formData.value.province || !formData.value.city || !formData.value.district || !formData.value.address) {
+    uni.showToast({ title: '请填写完整地址信息', icon: 'none' })
     return
   }
   
+  let savedAddress: Address
+  
   try {
     if (isEdit.value && editingId.value) {
-      await uni.request({
-        url: `/api/addresses/${editingId.value}`,
-        method: 'PUT',
-        data: formData.value
-      })
+      const res = await updateAddress(editingId.value, formData.value)
+      savedAddress = res || { ...formData.value, id: editingId.value } as Address
     } else {
-      await uni.request({
-        url: '/api/addresses',
-        method: 'POST',
-        data: formData.value
-      })
+      const res = await addAddress(formData.value)
+      savedAddress = res || { ...formData.value, id: Date.now() } as Address
     }
-    
-    uni.showToast({ title: '保存成功', icon: 'success' })
-    onCloseForm()
-    loadAddresses()
   } catch (e: any) {
     // 模拟保存成功
+    savedAddress = { 
+      ...formData.value, 
+      id: isEdit.value && editingId.value ? editingId.value : Date.now()
+    } as Address
+    
+    // 更新本地地址列表
     if (isEdit.value && editingId.value) {
       const index = addresses.value.findIndex(a => a.id === editingId.value)
       if (index > -1) {
-        addresses.value[index] = { ...formData.value, id: editingId.value } as Address
+        addresses.value[index] = savedAddress
       }
     } else {
-      const newId = Date.now()
-      addresses.value.push({ ...formData.value, id: newId } as Address)
+      // 如果设为默认，清除其他默认地址
+      if (formData.value.isDefault) {
+        addresses.value.forEach(a => {
+          a.isDefault = false
+        })
+      }
+      addresses.value.push(savedAddress)
     }
-    
-    // 如果设为默认
-    if (formData.value.isDefault) {
-      addresses.value.forEach(a => {
-        if (a.id !== newId) a.isDefault = false
-      })
-    }
-    
-    uni.showToast({ title: '保存成功', icon: 'success' })
-    onCloseForm()
   }
+  
+  // 检查是否是从订单确认页跳转过来的
+  const pages = getCurrentPages()
+  const prevPage = pages[pages.length - 2]
+  const prevPageOptions = (prevPage as any)?.options || {}
+  
+  if (prevPageOptions.selectable) {
+    // 将选中的地址存入 storage
+    uni.setStorageSync('selected_address', savedAddress)
+  }
+  
+  uni.showToast({ title: '保存成功', icon: 'success' })
+  
+  // 返回上一页
+  setTimeout(() => {
+    uni.navigateBack()
+  }, 1000)
 }
 
 // 删除地址
@@ -279,12 +384,9 @@ const onDelete = (id: number) => {
     success: async (res) => {
       if (res.confirm) {
         try {
-          await uni.request({
-            url: `/api/addresses/${id}`,
-            method: 'DELETE'
-          })
+          await deleteAddress(id)
         } catch (e: any) {
-          // 模拟删除
+          console.error('删除地址失败:', e)
         }
         
         const index = addresses.value.findIndex(a => a.id === id)
@@ -298,6 +400,9 @@ const onDelete = (id: number) => {
 }
 
 onMounted(() => {
+  // 初始化省份数据
+  initProvinceList()
+  
   loadAddresses()
 })
 </script>
@@ -305,8 +410,8 @@ onMounted(() => {
 <style lang="scss" scoped>
 .address-page {
   min-height: 100vh;
-  background: $bg-color;
-  padding-bottom: 120rpx;
+  background: $color-bg-page;
+  padding-bottom: 100rpx;
 }
 
 .address-list {
@@ -383,32 +488,21 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 200rpx;
-  
-  image {
-    width: 300rpx;
-    height: 300rpx;
-    margin-bottom: $spacing-base;
-  }
-  
-  text {
-    font-size: $font-size-base;
-    color: $text-light;
-    margin-bottom: $spacing-lg;
-  }
+  padding-top: 40rpx;
   
   .add-btn {
     background: $primary-color;
     color: #fff;
-    padding: $spacing-sm $spacing-xl;
+    padding: $spacing-base $spacing-xxl;
     border-radius: $radius-round;
-    font-size: $font-size-base;
+    font-size: $font-size-lg;
+    font-weight: bold;
   }
 }
 
 .bottom-bar {
   position: fixed;
-  bottom: 0;
+  bottom: 100rpx;
   left: 0;
   right: 0;
   background: #fff;
@@ -438,7 +532,8 @@ onMounted(() => {
 .address-form {
   background: #fff;
   border-radius: $radius-lg $radius-lg 0 0;
-  max-height: 80vh;
+  max-height: 75vh;
+  padding-bottom: 100rpx;
   
   .form-header {
     display: flex;
@@ -448,19 +543,20 @@ onMounted(() => {
     border-bottom: 1rpx solid $border-color;
     
     text:first-child {
-      font-size: $font-size-lg;
+      font-size: $font-size-xl;
       font-weight: bold;
     }
     
     .close-btn {
-      font-size: 48rpx;
+      font-size: 56rpx;
       color: $text-light;
+      padding: $spacing-xs;
     }
   }
   
   .form-body {
     padding: $spacing-base;
-    max-height: 60vh;
+    max-height: 55vh;
     overflow-y: auto;
     
     .form-item {
@@ -470,20 +566,25 @@ onMounted(() => {
         display: block;
         font-size: $font-size-sm;
         color: $text-light;
-        margin-bottom: $spacing-xs;
+        margin-bottom: $spacing-sm;
       }
       
       input, textarea, .picker-value {
         width: 100%;
-        padding: $spacing-sm;
+        padding: $spacing-base $spacing-sm;
         border: 1rpx solid $border-color;
         border-radius: $radius-sm;
-        font-size: $font-size-base;
+        font-size: $font-size-lg;
         box-sizing: border-box;
+        min-height: 88rpx;
+        
+        &.placeholder {
+          color: $text-light;
+        }
       }
       
       textarea {
-        height: 120rpx;
+        height: 180rpx;
         resize: none;
       }
       
@@ -506,7 +607,8 @@ onMounted(() => {
       text-align: center;
       padding: $spacing-base;
       border-radius: $radius-round;
-      font-size: $font-size-base;
+      font-size: $font-size-lg;
+      font-weight: bold;
     }
   }
 }

@@ -2,6 +2,8 @@ import { Context } from 'koa';
 import { success, fail } from '../utils/response';
 import { orderService } from '../services/orderService';
 
+const ADMIN_ROLE_ID = 1; // 管理员角色ID
+
 export const adminOrderController = {
   /**
    * POST /api/admin/orders/:id/ship
@@ -19,9 +21,10 @@ export const adminOrderController = {
     }
 
     try {
-      await orderService.shipOrder(orderId, expressNo);
+      const adminId = ctx.state.user?.userId || ADMIN_ROLE_ID;
+      await orderService.adminShipOrder(orderId, adminId, expressNo);
       success(ctx, null, '发货成功');
-    } catch (error) {
+    } catch (error: any) {
       fail(ctx, error.message || '发货失败', 500);
     }
   },
@@ -36,11 +39,35 @@ export const adminOrderController = {
       return fail(ctx, '无效的订单ID', 400);
     }
 
+    const { reason } = ctx.request.body as { reason?: string };
+
     try {
-      await orderService.cancelOrderByAdmin(orderId);
+      const adminId = ctx.state.user?.userId || ADMIN_ROLE_ID;
+      await orderService.adminCancelOrder(orderId, adminId, reason);
       success(ctx, null, '订单已取消');
-    } catch (error) {
+    } catch (error: any) {
       fail(ctx, error.message || '取消订单失败', 500);
+    }
+  },
+
+  /**
+   * POST /api/admin/orders/:id/refund
+   * 审核退款
+   */
+  async reviewRefund(ctx: Context) {
+    const orderId = parseInt(ctx.params.id);
+    if (isNaN(orderId)) {
+      return fail(ctx, '无效的订单ID', 400);
+    }
+
+    const { approved, reason } = ctx.request.body as { approved: boolean; reason?: string };
+
+    try {
+      const adminId = ctx.state.user?.userId || ADMIN_ROLE_ID;
+      await orderService.adminApproveRefund(orderId, adminId, approved, reason);
+      success(ctx, null, approved ? '已批准退款' : '已拒绝退款');
+    } catch (error: any) {
+      fail(ctx, error.message || '处理退款失败', 500);
     }
   },
 
@@ -50,14 +77,15 @@ export const adminOrderController = {
    */
   async getList(ctx: Context) {
     try {
-      const { status, page = '1', pageSize = '20' } = ctx.query as any;
+      const { status, page = '1', pageSize = '20', orderNo } = ctx.query as any;
       const data = await orderService.getAllOrders({
+        orderNo: orderNo || undefined,
         status: status ? parseInt(status) : undefined,
         page: parseInt(page),
         pageSize: parseInt(pageSize)
       });
       success(ctx, data);
-    } catch (error) {
+    } catch (error: any) {
       fail(ctx, error.message || '获取订单列表失败', 500);
     }
   },
@@ -78,7 +106,7 @@ export const adminOrderController = {
         return fail(ctx, '订单不存在', 404);
       }
       success(ctx, data);
-    } catch (error) {
+    } catch (error: any) {
       fail(ctx, error.message || '获取订单详情失败', 500);
     }
   },

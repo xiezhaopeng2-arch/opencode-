@@ -1,11 +1,11 @@
 import Router from 'koa-router';
 import { adminPointController } from '../controllers/adminPointController';
-import { auth } from '../middlewares/auth';
+import { adminAuth } from '../middlewares/auth';
 
 const router = new Router();
 
-// 所有路由都需要鉴权
-router.use(auth);
+// 所有路由都需要管理员鉴权
+router.use(adminAuth);
 
 // GET /api/admin/points/records - 获取积分流水
 router.get('/records', adminPointController.getRecords);

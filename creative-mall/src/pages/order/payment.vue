@@ -93,14 +93,12 @@
 
 <script>
 import { ref, onMounted, onUnmounted } from 'vue';
-import { useStore } from 'vuex';
 import { payApi } from '@/api/pay';
 import { orderApi } from '@/api/order';
 
 export default {
   name: 'PaymentPage',
   setup() {
-    const store = useStore();
     const orderId = ref('');
     const order = ref({
       orderNo: '',

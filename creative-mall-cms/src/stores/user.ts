@@ -25,12 +25,14 @@ export const useUserStore = defineStore('user', () => {
 
   function setUserInfo(info: UserInfo) {
     userInfo.value = info
+    localStorage.setItem('userInfo', JSON.stringify(info))
   }
 
   function logout() {
     token.value = ''
     userInfo.value = null
     localStorage.removeItem('token')
+    localStorage.removeItem('userInfo')
   }
 
   // 初始化时从 localStorage 恢复用户信息
@@ -44,6 +46,9 @@ export const useUserStore = defineStore('user', () => {
       }
     }
   }
+
+  // 自动初始化用户信息
+  initUserInfo()
 
   return {
     token,

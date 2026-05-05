@@ -1,0 +1,142 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        cache-dependency-path: creative-mall-server/package-lock.json
+        
+    - name: Install dependencies
+      run: npm ci
+      working-directory: creative-mall-server
+      
+    - name: Run linting
+      run: npm run lint
+      working-directory: creative-mall-server
+      continue-on-error: true
+      
+    - name: Run unit tests
+      run: npm test --testPathIgnorePatterns=integration --coverage
+      working-directory: creative-mall-server
+      
+    - name: Run integration tests
+      run: npm test --testPathPattern=integration
+      working-directory: creative-mall-server
+      
+    - name: Run state machine tests
+      run: npm test --testPathPattern=orderStateMachine|business-rules
+      working-directory: creative-mall-server
+      
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: creative-mall-server/coverage/lcov.info
+        flags: unittests
+        name: codecov-umbrella
+        
+  smoke-test:
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+        
+    - name: Install server dependencies
+      run: npm ci
+      working-directory: creative-mall-server
+      
+    - name: Run smoke tests
+      run: npm test --testPathPattern=orderStateMachine --silent
+      working-directory: creative-mall-server
+      
+  build:
+    runs-on: ubuntu-latest
+    needs: [test, smoke-test]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+        
+    - name: Install server dependencies
+      run: npm ci
+      working-directory: creative-mall-server
+      
+    - name: Build server
+      run: npm run build
+      working-directory: creative-mall-server
+      
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: server-build
+        path: creative-mall-server/dist/
+        
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/develop'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Download build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: server-build
+        path: creative-mall-server/dist/
+        
+    - name: Deploy to staging
+      run: |
+        echo "部署到预发环境..."
+        # 这里添加部署脚本
+        
+  deploy-production:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Download build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: server-build
+        path: creative-mall-server/dist/
+        
+    - name: Deploy to production
+      run: |
+        echo "部署到生产环境..."
+        # 这里添加部署脚本

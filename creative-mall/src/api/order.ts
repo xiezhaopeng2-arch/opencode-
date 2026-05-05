@@ -1,5 +1,8 @@
 // 订单相关 API
-import { get, post } from './request'
+import { get, post, request } from './request'
+
+// API 基础地址
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 export interface OrderItem {
   id: number
@@ -51,6 +54,11 @@ export const createOrder = (data: CreateOrderParams) => {
   return post<{ orderId: number; orderNo: string; payAmount: string; expireTime: string }>('/api/orders', data)
 }
 
+// 获取地址列表
+export const getAddresses = () => {
+  return get<Array<{ id: number; consignee: string; phone: string; province: string; city: string; district: string; address: string; isDefault: boolean }>>('/api/user/addresses')
+}
+
 // 获取订单列表
 export const getOrders = (params?: { status?: number; page?: number; pageSize?: number }) => {
   return get<OrderListResponse>('/api/orders', params)
@@ -59,6 +67,28 @@ export const getOrders = (params?: { status?: number; page?: number; pageSize?: 
 // 获取订单详情
 export const getOrderDetail = (id: number) => {
   return get<Order>(`/api/orders/${id}`)
+}
+
+// 获取订单详情（返回完整响应，供 payment.vue 使用）
+export const getDetail = (id: number) => {
+  return new Promise<{ code: number; message: string; data: Order }>((resolve, reject) => {
+    const token = uni.getStorageSync('token')
+    const url = `${BASE_URL}/api/orders/${id}`
+    uni.request({
+      url,
+      method: 'GET',
+      header: {
+        'Content-Type': 'application/json',
+        Authorization: token ? `Bearer ${token}` : ''
+      },
+      success: (res) => {
+        resolve(res.data as { code: number; message: string; data: Order })
+      },
+      fail: (err) => {
+        reject(err)
+      }
+    })
+  })
 }
 
 // 取消订单
@@ -79,4 +109,18 @@ export const confirmOrder = (id: number) => {
 // 申请退款
 export const refundOrder = (id: number, reason: string) => {
   return post<void>(`/api/orders/${id}/refund`, { reason })
+}
+
+// 统一导出
+export const orderApi = {
+  createOrder,
+  getOrders,
+  getOrderDetail,
+  // 兼容别名：payment.vue 使用 orderApi.getDetail
+  getDetail,
+  cancelOrder,
+  payOrder,
+  confirmOrder,
+  refundOrder,
+  getAddresses
 }

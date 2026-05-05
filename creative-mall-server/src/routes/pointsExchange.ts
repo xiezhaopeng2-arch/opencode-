@@ -4,12 +4,12 @@ import {
   exchangeCoupon, 
   getExchangeRecords 
 } from '../controllers/pointExchangeController.koa';
-import { auth } from '../middlewares/auth';
+import { userAuth } from '../middlewares/auth';
 
 const router = new Router();
 
-// 所有积分兑换路由都需要鉴权
-router.use(auth);
+// 所有积分兑换路由都需要用户鉴权
+router.use(userAuth);
 
 // 获取可兑换的优惠券列表
 router.get('/exchangeable-coupons', getExchangeableCoupons);

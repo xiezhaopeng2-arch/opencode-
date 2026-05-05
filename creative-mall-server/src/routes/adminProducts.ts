@@ -1,11 +1,14 @@
 import Router from 'koa-router';
 import { adminProductController } from '../controllers/adminProductController';
-import { auth } from '../middlewares/auth';
+import { adminAuth } from '../middlewares/auth';
 
-const router = new Router({ prefix: '/admin/products' });
+const router = new Router({ prefix: '' });
 
-// 所有路由都需要鉴权
-router.use(auth);
+// 所有路由都需要管理员鉴权
+router.use(adminAuth);
+
+// GET /api/admin/products - 获取商品列表
+router.get('/', adminProductController.list);
 
 // POST /api/admin/products - 创建商品
 router.post('/', adminProductController.create);

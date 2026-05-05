@@ -1,0 +1,222 @@
+// ===========================================
+// Design Tokens - 广西规划馆文创商城设计系统
+// ===========================================
+// 基于 docs/03_交互设计文档.md 提炼
+// 统一颜色、字体、间距、阴影、动画系统
+
+// -------------------------------------------
+// 1. 颜色系统
+// -------------------------------------------
+
+// 主色调 (品牌色 - 暗红色系)
+$color-primary: #9B1C1C;
+$color-primary-dark: #7C1414;
+$color-primary-light: #B84C4C;
+$color-primary-hover: #A82323;
+$color-primary-active: #7C1414;
+
+// 导航栏渐变色
+$color-nav-bg: #9B1C1C;
+$color-nav-bg-end: #7C1414;
+
+// 功能色
+$color-success: #07C160;
+$color-warning: #FAAD14;
+$color-error: #FF4D4F;
+$color-info: #1890FF;
+
+// 价格色 (促销红)
+$color-price: #E54D42;
+$color-price-light: #FF7875;
+
+// 中性色 - 文字
+$color-text-primary: #333333;
+$color-text-secondary: #666666;
+$color-text-placeholder: #999999;
+$color-text-disabled: #C0C0C0;
+
+// 中性色 - 背景
+$color-bg-page: #F5F5F5;
+$color-bg-card: #FFFFFF;
+$color-bg-mask: rgba(0, 0, 0, 0.5);
+$color-bg-overlay: rgba(0, 0, 0, 0.6);
+
+// 中性色 - 边框
+$color-border: #E5E5E5;
+$color-border-light: #F0F0F0;
+$color-border-focus: #FF4D4F;
+
+// -------------------------------------------
+// 2. 圆角系统
+// -------------------------------------------
+
+$radius-xs: 2px;
+$radius-sm: 4px;
+$radius-md: 8px;
+$radius-lg: 12px;
+$radius-xl: 16px;
+$radius-full: 999px;
+
+// -------------------------------------------
+// 3. 间距系统 (基于 4px 网格)
+// -------------------------------------------
+
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 16px;
+$spacing-lg: 24px;
+$spacing-xl: 32px;
+$spacing-xxl: 48px;
+
+// -------------------------------------------
+// 4. 字体系统
+// -------------------------------------------
+
+// 字号
+$font-size-xs: 20rpx;     // 10px - 极小字(标签)
+$font-size-sm: 24rpx;     // 12px - 小字(商品名)
+$font-size-base: 28rpx;  // 14px - 基础字(正文)
+$font-size-md: 30rpx;     // 15px
+$font-size-lg: 32rpx;     // 16px - 大字(导航标题)
+$font-size-xl: 36rpx;    // 18px - 特大字(品牌名)
+$font-size-xxl: 40rpx;   // 20px - 价格
+$font-size-xxxl: 48rpx;  // 24px - 页面主标题
+
+// 字重
+$font-weight-normal: 400;
+$font-weight-medium: 500;
+$font-weight-bold: 700;
+
+// 行高
+$line-height-tight: 1.25;
+$line-height-normal: 1.5;
+$line-height-relaxed: 1.75;
+
+// -------------------------------------------
+// 5. 阴影系统
+// -------------------------------------------
+
+$shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+$shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+$shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+$shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
+
+// -------------------------------------------
+// 6. 动画系统
+// -------------------------------------------
+
+// 时长
+$animation-duration-fast: 150ms;
+$animation-duration-normal: 300ms;
+$animation-duration-slow: 500ms;
+
+// 缓动
+$ease-out: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+$ease-in: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+$ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+
+// -------------------------------------------
+// 7. z-index 层级
+// -------------------------------------------
+
+$z-index-dropdown: 100;
+$z-index-sticky: 200;
+$z-index-fixed: 300;
+$z-index-modal-backdrop: 400;
+$z-index-modal: 500;
+$z-index-popover: 600;
+$z-index-tooltip: 700;
+$z-index-toast: 800;
+
+// -------------------------------------------
+// 8. 组件尺寸
+// -------------------------------------------
+
+// 按钮
+$button-height-sm: 56rpx;    // 28px
+$button-height-md: 72rpx;    // 36px
+$button-height-lg: 88rpx;    // 44px
+$button-font-size-sm: 24rpx;
+$button-font-size-md: 28rpx;
+$button-font-size-lg: 32rpx;
+
+// 输入框
+$input-height-sm: 72rpx;
+$input-height-md: 88rpx;
+$input-font-size: 28rpx;
+
+// 导航栏
+$navbar-height: 88rpx;       // 44px
+$navbar-title-size: 32rpx;
+
+// TabBar
+$tabbar-height: 100rpx;      // 50px (+ 安全区)
+
+// 图标尺寸
+$icon-size-xs: 32rpx;        // 16px
+$icon-size-sm: 40rpx;        // 20px
+$icon-size-md: 48rpx;        // 24px
+$icon-size-lg: 64rpx;        // 32px
+$icon-size-xl: 96rpx;        // 48px
+
+// -------------------------------------------
+// 9. 布局尺寸
+// -------------------------------------------
+
+$page-width: 750rpx;
+$sidebar-width: 187.5rpx;    // 25%
+$content-width: 562.5rpx;     // 75%
+
+// -------------------------------------------
+// CSS 变量导出 (供 JS 读取)
+// -------------------------------------------
+
+:root {
+  // 颜色
+  --color-primary: #{$color-primary};
+  --color-primary-dark: #{$color-primary-dark};
+  --color-primary-light: #{$color-primary-light};
+  --color-nav-bg: #{$color-nav-bg};
+  --color-nav-bg-end: #{$color-nav-bg-end};
+  --color-success: #{$color-success};
+  --color-warning: #{$color-warning};
+  --color-error: #{$color-error};
+  --color-info: #{$color-info};
+  --color-price: #{$color-price};
+  --color-text-primary: #{$color-text-primary};
+  --color-text-secondary: #{$color-text-secondary};
+  --color-text-placeholder: #{$color-text-placeholder};
+  --color-text-disabled: #{$color-text-disabled};
+  --color-bg-page: #{$color-bg-page};
+  --color-bg-card: #{$color-bg-card};
+  --color-border: #{$color-border};
+  --color-border-light: #{$color-border-light};
+
+  // 圆角
+  --radius-xs: #{$radius-xs};
+  --radius-sm: #{$radius-sm};
+  --radius-md: #{$radius-md};
+  --radius-lg: #{$radius-lg};
+  --radius-xl: #{$radius-xl};
+  --radius-full: #{$radius-full};
+
+  // 间距
+  --spacing-xs: #{$spacing-xs};
+  --spacing-sm: #{$spacing-sm};
+  --spacing-md: #{$spacing-md};
+  --spacing-lg: #{$spacing-lg};
+  --spacing-xl: #{$spacing-xl};
+
+  // 字号
+  --font-size-xs: #{$font-size-xs};
+  --font-size-sm: #{$font-size-sm};
+  --font-size-base: #{$font-size-base};
+  --font-size-lg: #{$font-size-lg};
+  --font-size-xl: #{$font-size-xl};
+  --font-size-xxl: #{$font-size-xxl};
+
+  // 阴影
+  --shadow-sm: #{$shadow-sm};
+  --shadow-md: #{$shadow-md};
+  --shadow-lg: #{$shadow-lg};
+}

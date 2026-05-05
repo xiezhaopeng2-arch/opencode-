@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { UserInfo } from '@/api/user'
-import { getUserProfile, wxLogin } from '@/api/user'
+import { getUserProfile, wxLogin, emailLogin, emailRegister, resetPassword } from '@/api/user'
 
 export const useUserStore = defineStore('user', () => {
   // 状态
@@ -28,7 +28,7 @@ export const useUserStore = defineStore('user', () => {
     return storedToken
   }
   
-  // 登录
+  // 微信登录
   const login = async () => {
     try {
       // 获取微信登录 code
@@ -43,6 +43,48 @@ export const useUserStore = defineStore('user', () => {
       const result = await wxLogin(loginRes.code)
       setToken(result.token)
       userInfo.value = result.userInfo
+      return result
+    } catch (error) {
+      throw error
+    }
+  }
+  
+  // 邮箱密码登录
+  const emailLoginAction = async (data: { email: string; password: string }) => {
+    try {
+      const result = await emailLogin(data)
+      setToken(result.token)
+      userInfo.value = result.userInfo
+      return result
+    } catch (error) {
+      throw error
+    }
+  }
+  
+  // 邮箱密码注册
+  const emailRegisterAction = async (data: { 
+    email: string; 
+    password: string; 
+    nickname?: string;
+    verificationCode?: string;
+  }) => {
+    try {
+      const result = await emailRegister(data)
+      setToken(result.token)
+      userInfo.value = result.userInfo
+      return result
+    } catch (error) {
+      throw error
+    }
+  }
+  
+  // 重置密码（简化版，无需验证码）
+  const resetPasswordAction = async (data: { 
+    email: string; 
+    newPassword: string 
+  }) => {
+    try {
+      const result = await resetPassword(data)
       return result
     } catch (error) {
       throw error
@@ -89,6 +131,9 @@ export const useUserStore = defineStore('user', () => {
     setToken,
     getStoredToken,
     login,
+    emailLoginAction,
+    emailRegisterAction,
+    resetPasswordAction,
     fetchUserInfo,
     logout,
     setUserInfo,

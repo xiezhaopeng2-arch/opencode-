@@ -254,10 +254,8 @@ const fetchConfigList = async () => {
       page: pagination.page,
       pageSize: pagination.pageSize
     })
-    if (res.success) {
-      configList.value = res.data.list
-      pagination.total = res.data.total
-    }
+    configList.value = res.list
+    pagination.total = res.total
   } catch (error) {
     console.error('获取配置列表失败:', error)
     ElMessage.error('获取配置列表失败')
@@ -273,12 +271,10 @@ const fetchTemplateOptions = async () => {
       page: 1,
       pageSize: 1000
     })
-    if (res.success) {
-      templateOptions.value = res.data.list.map((item: any) => ({
+    templateOptions.value = res.list.map((item: any) => ({
         id: item.id,
         name: item.name
       }))
-    }
   } catch (error) {
     console.error('获取模板选项失败:', error)
   }

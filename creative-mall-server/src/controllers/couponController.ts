@@ -1,20 +1,22 @@
-import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { Context } from 'koa';
 import { validationResult } from 'express-validator';
-import { generateCouponCode } from '../utils/couponUtils';
+import { prisma } from '../utils/prisma';
 import { NewUserCouponService } from '../services/newUserCouponService';
 import { CouponLimitService } from '../services/couponLimitService';
-
-const prisma = new PrismaClient();
+import { success, fail } from '../utils/response';
 
 // 获取用户可用优惠券列表
-export const getUserAvailableCoupons = async (req: Request, res: Response) => {
+export const getUserAvailableCoupons = async (ctx: Context) => {
   try {
-    const userId = parseInt(req.params.userId);
+    const userIdParam = ctx.params.userId;
+    if (typeof userIdParam !== 'string') {
+      return fail(ctx, '无效的用户ID', 400);
+    }
+    const userId = parseInt(userIdParam);
     
      // 验证用户ID
      if (isNaN(userId)) {
-       return res.status(400).json({ success: false, message: '无效的用户ID', errorCode: 'INVALID_USER_ID' });
+       return fail(ctx, '无效的用户ID', 400);
      }
 
      const now = new Date();
@@ -51,29 +53,29 @@ export const getUserAvailableCoupons = async (req: Request, res: Response) => {
       acquiredTime: uc.acquiredTime
     }));
 
-    res.json({
-      success: true,
-      data: formattedCoupons
-    });
+    success(ctx, formattedCoupons);
   } catch (error) {
     console.error('获取用户可用优惠券失败:', error);
-    res.status(500).json({ success: false, message: '服务器内部错误' });
+    fail(ctx, '服务器内部错误', 500);
   }
 };
 
 // 验证优惠券是否可用
-export const validateCoupon = async (req: Request, res: Response) => {
+export const validateCoupon = async (ctx: Context) => {
   try {
-    const errors = validationResult(req);
+    const errors = validationResult(ctx.request as any);
     if (!errors.isEmpty()) {
-      return res.status(400).json({ success: false, message: '参数验证失败', errors: errors.array() });
+      ctx.status = 400;
+      ctx.body = { success: false, message: '参数验证失败', errors: errors.array() };
+      return;
     }
 
-    const { userId, couponId, orderAmount } = req.body;
+    const body = ctx.request.body as any;
+    const { userId, couponId, orderAmount } = body;
     
     // 验证参数
     if (!userId || !couponId || orderAmount === undefined) {
-      return res.status(400).json({ success: false, message: '缺少必要参数' });
+      return fail(ctx, '缺少必要参数', 400);
     }
 
     const now = new Date();
@@ -91,19 +93,17 @@ export const validateCoupon = async (req: Request, res: Response) => {
      });
 
     if (!userCoupon) {
-      return res.json({
-        success: false,
+      return success(ctx, {
         valid: false,
         message: '优惠券不存在或不可用'
       });
     }
 
     const coupon = userCoupon.coupon;
-    
+
     // 检查优惠券状态
     if (coupon.status !== 'active') {
-      return res.json({
-        success: false,
+      return success(ctx, {
         valid: false,
         message: '优惠券已被禁用'
       });
@@ -111,8 +111,7 @@ export const validateCoupon = async (req: Request, res: Response) => {
 
     // 检查有效期
     if (now < coupon.startTime || now > coupon.endTime) {
-      return res.json({
-        success: false,
+      return success(ctx, {
         valid: false,
         message: '优惠券已过期或尚未生效'
       });
@@ -120,17 +119,15 @@ export const validateCoupon = async (req: Request, res: Response) => {
 
      // 检查最低消费额
      if (orderAmount < coupon.minAmount) {
-       return res.json({
-         success: false,
+       return success(ctx, {
          valid: false,
          message: `订单金额不满足最低消费额￥${coupon.minAmount}`
        });
      }
-     
+
      // 检查使用次数限制
      if (coupon.usageLimit > 0 && coupon.usedCount >= coupon.usageLimit) {
-       return res.json({
-         success: false,
+       return success(ctx, {
          valid: false,
          message: '优惠券已达到使用上限'
        });
@@ -144,32 +141,37 @@ export const validateCoupon = async (req: Request, res: Response) => {
       discountAmount = orderAmount * (coupon.discountValue / 100);
     }
 
-     res.json({
-       success: true,
+     return success(ctx, {
        valid: true,
        discountAmount,
        message: '优惠券验证通过'
      });
    } catch (error) {
      console.error('验证优惠券失败:', error);
-     res.status(500).json({ success: false, message: '服务器内部错误', errorCode: 'INTERNAL_ERROR' });
+     fail(ctx, '服务器内部错误', 500);
    }
 };
 
 // 应用优惠券到订单
-export const applyCouponToOrder = async (req: Request, res: Response) => {
+export const applyCouponToOrder = async (ctx: Context) => {
    try {
-     const errors = validationResult(req);
+     const errors = validationResult(ctx.request as any);
      if (!errors.isEmpty()) {
-       return res.status(400).json({ success: false, message: '参数验证失败', errorCode: 'VALIDATION_ERROR', errors: errors.array() });
+       ctx.status = 400;
+       ctx.body = { success: false, message: '参数验证失败', errorCode: 'VALIDATION_ERROR', errors: errors.array() };
+       return;
      }
 
-    const { orderId, couponId } = req.params;
-    const userId = req.body.userId; // 从认证中获取用户ID，这里简化处理
+    const orderIdParam = ctx.params.orderId;
+    const couponIdParam = ctx.params.couponId;
+    const body = ctx.request.body as any;
+    const userId = body.userId; // 从认证中获取用户ID，这里简化处理
     
-    if (!orderId || !couponId || !userId) {
-      return res.status(400).json({ success: false, message: '缺少必要参数' });
+    if (!orderIdParam || !couponIdParam || !userId || typeof orderIdParam !== 'string' || typeof couponIdParam !== 'string') {
+      return fail(ctx, '缺少必要参数', 400);
     }
+    const orderId = orderIdParam;
+    const couponId = couponIdParam;
 
     // 使用事务确保数据一致性
     const result = await prisma.$transaction(async (tx) => {
@@ -264,32 +266,27 @@ export const applyCouponToOrder = async (req: Request, res: Response) => {
       };
     });
 
-     res.json({
-       success: true,
-       data: {
-         order: result.order,
-         message: '优惠券应用成功'
-       }
+     success(ctx, {
+       order: result.order,
+       message: '优惠券应用成功'
      });
    } catch (error: any) {
      console.error('应用优惠券失败:', error);
-     res.status(400).json({ 
-       success: false, 
-       message: error.message || '应用优惠券失败',
-       errorCode: 'APPLY_COUPON_FAILED'
-     });
+     fail(ctx, error.message || '应用优惠券失败', 400);
    }
 };
 
 // 移除已应用的优惠券
-export const removeCouponFromOrder = async (req: Request, res: Response) => {
+export const removeCouponFromOrder = async (ctx: Context) => {
   try {
-     const { orderId } = req.params;
-     const userId = req.body.userId; // 从认证中获取用户ID
+     const orderIdParam = ctx.params.orderId;
+     const body = ctx.request.body as any;
+     const userId = body.userId; // 从认证中获取用户ID
      
-     if (!orderId || !userId) {
-       return res.status(400).json({ success: false, message: '缺少必要参数', errorCode: 'MISSING_PARAMETERS' });
+     if (!orderIdParam || !userId || typeof orderIdParam !== 'string') {
+       return fail(ctx, '缺少必要参数', 400);
      }
+     const orderId = orderIdParam;
 
     // 使用事务确保数据一致性
     const result = await prisma.$transaction(async (tx) => {
@@ -361,37 +358,33 @@ export const removeCouponFromOrder = async (req: Request, res: Response) => {
       return updatedOrder;
     });
 
-     res.json({
-       success: true,
-       data: {
-         order: result,
-         message: '优惠券移除成功'
-       }
+     success(ctx, {
+       order: result,
+       message: '优惠券移除成功'
      });
    } catch (error: any) {
      console.error('移除优惠券失败:', error);
-     res.status(400).json({ 
-       success: false, 
-       message: error.message || '移除优惠券失败',
-       errorCode: 'REMOVE_COUPON_FAILED'
-     });
+     fail(ctx, error.message || '移除优惠券失败', 400);
    }
 };
 
 // 管理员优惠券管理接口
 
 // 创建优惠券
-export const createCoupon = async (req: Request, res: Response) => {
+export const createCoupon = async (ctx: Context) => {
   try {
-    const errors = validationResult(req);
+    const errors = validationResult(ctx.request as any);
     if (!errors.isEmpty()) {
-      return res.status(400).json({ 
+      ctx.status = 400;
+      ctx.body = { 
         success: false, 
         message: '参数验证失败',
         errors: errors.array()
-      });
+      };
+      return;
     }
 
+    const body = ctx.request.body as any;
     const {
       name,
       discountType,
@@ -404,7 +397,7 @@ export const createCoupon = async (req: Request, res: Response) => {
       pointsRequired = 0,
       isExchangeable = false,
       exchangeLimit = 0
-    } = req.body;
+    } = body;
 
     // 生成优惠券码
     const code = `CPN${Date.now()}${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
@@ -428,34 +421,36 @@ export const createCoupon = async (req: Request, res: Response) => {
       },
     });
 
-    res.json({
-      success: true,
+    success(ctx, {
       data: coupon,
       message: '优惠券创建成功'
     });
   } catch (error: any) {
     console.error('创建优惠券失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '创建优惠券失败',
-      errorCode: 'CREATE_COUPON_FAILED'
-    });
+    fail(ctx, error.message || '创建优惠券失败', 500);
   }
 };
 
 // 更新优惠券
-export const updateCoupon = async (req: Request, res: Response) => {
+export const updateCoupon = async (ctx: Context) => {
   try {
-    const errors = validationResult(req);
+    const errors = validationResult(ctx.request as any);
     if (!errors.isEmpty()) {
-      return res.status(400).json({ 
+      ctx.status = 400;
+      ctx.body = { 
         success: false, 
         message: '参数验证失败',
         errors: errors.array()
-      });
+      };
+      return;
     }
 
-    const { id } = req.params;
+    const idParam = ctx.params.id;
+    if (!idParam || typeof idParam !== 'string') {
+      return fail(ctx, '缺少优惠券ID', 400);
+    }
+    const id = idParam;
+    const body = ctx.request.body as any;
     const {
       name,
       discountType,
@@ -468,7 +463,7 @@ export const updateCoupon = async (req: Request, res: Response) => {
       pointsRequired,
       isExchangeable,
       exchangeLimit
-    } = req.body;
+    } = body;
 
     // 检查优惠券是否存在
     const existingCoupon = await prisma.coupon.findUnique({
@@ -476,11 +471,7 @@ export const updateCoupon = async (req: Request, res: Response) => {
     });
 
     if (!existingCoupon) {
-      return res.status(404).json({ 
-        success: false, 
-        message: '优惠券不存在',
-        errorCode: 'COUPON_NOT_FOUND'
-      });
+      return fail(ctx, '优惠券不存在', 404);
     }
 
     const coupon = await prisma.coupon.update({
@@ -500,25 +491,24 @@ export const updateCoupon = async (req: Request, res: Response) => {
       },
     });
 
-    res.json({
-      success: true,
+    success(ctx, {
       data: coupon,
       message: '优惠券更新成功'
     });
   } catch (error: any) {
     console.error('更新优惠券失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '更新优惠券失败',
-      errorCode: 'UPDATE_COUPON_FAILED'
-    });
+    fail(ctx, error.message || '更新优惠券失败', 500);
   }
 };
 
 // 删除优惠券
-export const deleteCoupon = async (req: Request, res: Response) => {
+export const deleteCoupon = async (ctx: Context) => {
   try {
-    const { id } = req.params;
+    const idParam = ctx.params.id;
+    if (!idParam || typeof idParam !== 'string') {
+      return fail(ctx, '缺少优惠券ID', 400);
+    }
+    const id = idParam;
 
     // 检查优惠券是否存在
     const existingCoupon = await prisma.coupon.findUnique({
@@ -526,11 +516,7 @@ export const deleteCoupon = async (req: Request, res: Response) => {
     });
 
     if (!existingCoupon) {
-      return res.status(404).json({ 
-        success: false, 
-        message: '优惠券不存在',
-        errorCode: 'COUPON_NOT_FOUND'
-      });
+      return fail(ctx, '优惠券不存在', 404);
     }
 
     // 检查是否有用户已使用该优惠券
@@ -539,35 +525,26 @@ export const deleteCoupon = async (req: Request, res: Response) => {
     });
 
     if (userCouponsCount > 0) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '该优惠券已有用户使用，无法删除',
-        errorCode: 'COUPON_IN_USE'
-      });
+      return fail(ctx, '该优惠券已有用户使用，无法删除', 400);
     }
 
     await prisma.coupon.delete({
       where: { id: parseInt(id) }
     });
 
-    res.json({
-      success: true,
+    success(ctx, {
       message: '优惠券删除成功'
     });
   } catch (error: any) {
     console.error('删除优惠券失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '删除优惠券失败',
-      errorCode: 'DELETE_COUPON_FAILED'
-    });
+    fail(ctx, error.message || '删除优惠券失败', 500);
   }
 };
 
 // 获取优惠券列表（管理后台）
-export const getCouponList = async (req: Request, res: Response) => {
+export const getCouponList = async (ctx: Context) => {
   try {
-    const { page = 1, pageSize = 10, status, isExchangeable } = req.query;
+    const { page = 1, pageSize = 10, status, isExchangeable } = ctx.query;
 
     const where: any = {};
     
@@ -589,40 +566,33 @@ export const getCouponList = async (req: Request, res: Response) => {
       prisma.coupon.count({ where }),
     ]);
 
-    res.json({
-      success: true,
-      data: {
-        list,
-        pagination: {
-          page: parseInt(page as string),
-          pageSize: parseInt(pageSize as string),
-          total,
-          totalPages: Math.ceil(total / parseInt(pageSize as string)),
-        },
+    success(ctx, {
+      list,
+      pagination: {
+        page: parseInt(page as string),
+        pageSize: parseInt(pageSize as string),
+        total,
+        totalPages: Math.ceil(total / parseInt(pageSize as string)),
       },
     });
   } catch (error: any) {
     console.error('获取优惠券列表失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '获取优惠券列表失败',
-      errorCode: 'GET_COUPON_LIST_FAILED'
-    });
+    fail(ctx, error.message || '获取优惠券列表失败', 500);
   }
 };
 
 // 新增：新人券自动发放接口
-export const issueNewUserCoupons = async (req: Request, res: Response) => {
+export const issueNewUserCoupons = async (ctx: Context) => {
   try {
-    const userId = parseInt(req.params.userId);
+    const userIdParam = ctx.params.userId;
+    if (typeof userIdParam !== 'string') {
+      return fail(ctx, '无效的用户ID', 400);
+    }
+    const userId = parseInt(userIdParam);
     
     // 验证用户ID
     if (isNaN(userId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '无效的用户ID', 
-        errorCode: 'INVALID_USER_ID' 
-      });
+      return fail(ctx, '无效的用户ID', 400);
     }
 
     // 检查用户是否存在
@@ -631,75 +601,62 @@ export const issueNewUserCoupons = async (req: Request, res: Response) => {
     });
 
     if (!user) {
-      return res.status(404).json({ 
-        success: false, 
-        message: '用户不存在', 
-        errorCode: 'USER_NOT_FOUND' 
-      });
+      return fail(ctx, '用户不存在', 404);
     }
 
     const newUserCouponService = new NewUserCouponService();
     const result = await newUserCouponService.issueNewUserCoupons(userId);
 
-    res.json({
-      success: true,
+    success(ctx, {
       message: result.message,
       data: result.coupons
     });
   } catch (error: any) {
     console.error('新人券发放失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '新人券发放失败',
-      errorCode: 'ISSUE_NEW_USER_COUPON_FAILED'
-    });
+    fail(ctx, error.message || '新人券发放失败', 500);
   }
 };
 
 // 新增：检查领取限制接口
-export const checkAcquireLimit = async (req: Request, res: Response) => {
+export const checkAcquireLimit = async (ctx: Context) => {
   try {
-    const templateId = parseInt(req.params.templateId);
-    const userId = parseInt(req.params.userId);
+    const templateIdParam = ctx.params.templateId;
+    const userIdParam = ctx.params.userId;
+    if (typeof templateIdParam !== 'string' || typeof userIdParam !== 'string') {
+      return fail(ctx, '无效的参数', 400);
+    }
+    const templateId = parseInt(templateIdParam);
+    const userId = parseInt(userIdParam);
     
     // 验证参数
     if (isNaN(templateId) || isNaN(userId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '无效的参数', 
-        errorCode: 'INVALID_PARAMS' 
-      });
+      return fail(ctx, '无效的参数', 400);
     }
 
     const couponLimitService = new CouponLimitService();
     const result = await couponLimitService.checkAcquireLimit(userId, templateId);
 
-    res.json({
-      success: true,
+    success(ctx, {
       data: result
     });
   } catch (error: any) {
     console.error('检查领取限制失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '检查领取限制失败',
-      errorCode: 'CHECK_LIMIT_FAILED'
-    });
+    fail(ctx, error.message || '检查领取限制失败', 500);
   }
 };
 
 // 新增：获取用户领取记录接口
-export const getUserAcquireRecords = async (req: Request, res: Response) => {
+export const getUserAcquireRecords = async (ctx: Context) => {
   try {
-    const userId = parseInt(req.params.userId);
+    const userIdParam = ctx.params.userId;
+    if (typeof userIdParam !== 'string') {
+      return fail(ctx, '无效的用户ID', 400);
+    }
+    const userId = parseInt(userIdParam);
     
     // 验证用户ID
     if (isNaN(userId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '无效的用户ID', 
-        errorCode: 'INVALID_USER_ID' 
-      });
+      return fail(ctx, '无效的用户ID', 400);
     }
 
     const userCoupons = await prisma.userCoupon.findMany({
@@ -730,79 +687,65 @@ export const getUserAcquireRecords = async (req: Request, res: Response) => {
       templateName: uc.template?.name
     }));
 
-    res.json({
-      success: true,
+    success(ctx, {
       data: records
     });
   } catch (error: any) {
     console.error('获取领取记录失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '获取领取记录失败',
-      errorCode: 'GET_ACQUIRE_RECORDS_FAILED'
-    });
+    fail(ctx, error.message || '获取领取记录失败', 500);
   }
 };
 
 // 新增：获取用户新人券接口
-export const getUserNewUserCoupons = async (req: Request, res: Response) => {
+export const getUserNewUserCoupons = async (ctx: Context) => {
   try {
-    const userId = parseInt(req.params.userId);
+    const userIdParam = ctx.params.userId;
+    if (typeof userIdParam !== 'string') {
+      return fail(ctx, '无效的用户ID', 400);
+    }
+    const userId = parseInt(userIdParam);
     
     // 验证用户ID
     if (isNaN(userId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '无效的用户ID', 
-        errorCode: 'INVALID_USER_ID' 
-      });
+      return fail(ctx, '无效的用户ID', 400);
     }
 
     const newUserCouponService = new NewUserCouponService();
     const coupons = await newUserCouponService.getUserNewUserCoupons(userId);
 
-    res.json({
-      success: true,
+    success(ctx, {
       data: coupons
     });
   } catch (error: any) {
     console.error('获取新人券失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '获取新人券失败',
-      errorCode: 'GET_NEW_USER_COUPONS_FAILED'
-    });
+    fail(ctx, error.message || '获取新人券失败', 500);
   }
 };
 
 // 新增：获取用户领取统计接口
-export const getUserAcquireStats = async (req: Request, res: Response) => {
+export const getUserAcquireStats = async (ctx: Context) => {
   try {
-    const userId = parseInt(req.params.userId);
-    const templateId = req.params.templateId ? parseInt(req.params.templateId) : undefined;
+    const userIdParam = ctx.params.userId;
+    if (typeof userIdParam !== 'string') {
+      return fail(ctx, '无效的用户ID', 400);
+    }
+    const userId = parseInt(userIdParam);
+    const templateIdParam = ctx.params.templateId;
+    const templateId = templateIdParam && typeof templateIdParam === 'string' ? parseInt(templateIdParam) : undefined;
     
     // 验证用户ID
     if (isNaN(userId)) {
-      return res.status(400).json({ 
-        success: false, 
-        message: '无效的用户ID', 
-        errorCode: 'INVALID_USER_ID' 
-      });
+      return fail(ctx, '无效的用户ID', 400);
     }
 
     const couponLimitService = new CouponLimitService();
     const stats = await couponLimitService.getUserAcquireStats(userId, templateId);
 
-    res.json({
-      success: true,
+    success(ctx, {
       data: stats
     });
   } catch (error: any) {
     console.error('获取领取统计失败:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: error.message || '获取领取统计失败',
-      errorCode: 'GET_ACQUIRE_STATS_FAILED'
-    });
+    fail(ctx, error.message || '获取领取统计失败', 500);
   }
 };

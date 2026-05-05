@@ -96,7 +96,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getReviewList, updateReviewStatus, deleteReview } from '@/api/review'
+import { getReviewList, updateReviewStatus, deleteReview } from '@/api'
 
 const loading = ref(false)
 const searchForm = reactive({

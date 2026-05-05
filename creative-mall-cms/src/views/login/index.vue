@@ -60,7 +60,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage, FormInstance, FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import { adminLogin } from '@/api/modules/admin'
 
@@ -102,7 +102,7 @@ async function handleLogin() {
       username: res.admin.username,
       nickname: res.admin.nickname,
       avatar: '',
-      role: 'admin',
+      role: res.admin.role,
     })
     
     ElMessage.success('登录成功')
@@ -110,9 +110,24 @@ async function handleLogin() {
     // 跳转到之前的页面或首页
     const redirect = (route.query.redirect as string) || '/'
     router.push(redirect)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Login failed:', error)
-    ElMessage.error('登录失败，请检查用户名和密码')
+    // 判断网络错误
+    if (error?.message === 'Network Error' || error?.message === 'net::ERR_') {
+      ElMessageBox.alert('网络连接失败，请检查网络', '登录失败', {
+        confirmButtonText: '确定',
+        type: 'error',
+      })
+      return
+    }
+    // 使用后端返回的错误信息
+    const errorMessage =
+      error?.response?.data?.message ||  // HTTP 错误时后端返回的 message
+      (typeof error?.message === 'string' ? error.message : '登录失败，请稍后重试')
+    ElMessageBox.alert(errorMessage, '登录失败', {
+      confirmButtonText: '确定',
+      type: 'error',
+    })
   } finally {
     loading.value = false
   }

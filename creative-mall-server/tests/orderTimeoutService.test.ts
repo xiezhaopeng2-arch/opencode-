@@ -1,45 +1,17 @@
 import { orderTimeoutService } from '../src/services/orderTimeoutService';
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    order: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    orderItem: {
-      findMany: jest.fn(),
-    },
-    productSku: {
-      update: jest.fn(),
-    },
-    product: {
-      update: jest.fn(),
-    },
-    userCoupon: {
-      findFirst: jest.fn(),
-      update: jest.fn(),
-    },
-    coupon: {
-      update: jest.fn(),
-    },
-    orderTimeoutLog: {
-      create: jest.fn(),
-      count: jest.fn(),
-      findMany: jest.fn(),
-    },
-    $transaction: jest.fn(),
-  };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
-});
+// 使用类型安全的 Prisma mock
+const mockPrisma: MockPrismaClient = createPrismaMock();
+
+jest.mock('../src/utils/prisma', () => ({
+  prisma: mockPrisma,
+}));
 
 describe('orderTimeoutService', () => {
-  let mockPrisma: any;
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockPrisma = new (require('@prisma/client').PrismaClient)();
+    clearAllMocks(mockPrisma);
   });
 
   describe('checkTimeoutOrders', () => {
@@ -70,8 +42,8 @@ describe('orderTimeoutService', () => {
       ];
 
       // 模拟findUnique返回订单数据（用于cancelTimeoutOrder内部调用）
-      mockPrisma.order.findUnique.mockResolvedValue(mockTimeoutOrders[0]);
-      mockPrisma.order.findMany.mockResolvedValue(mockTimeoutOrders);
+      mockPrisma.order.findUnique.mockResolvedValue(mockTimeoutOrders[0] as any);
+      mockPrisma.order.findMany.mockResolvedValue(mockTimeoutOrders as any);
       mockPrisma.$transaction.mockImplementation(async (callback: any) => {
         return callback(mockPrisma);
       });

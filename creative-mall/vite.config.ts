@@ -6,6 +6,16 @@ export default defineConfig({
   plugins: [uni()],
   server: {
     port: 8080,
+    proxy: {
+      '/uploads': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      }
+    }
   },
   resolve: {
     alias: {
@@ -15,7 +25,8 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
-        additionalData: `@import "@/styles/variables.scss";`
+        additionalData: `@import "@/styles/variables.scss"; @import "@/styles/design-tokens.scss";`,
+        quietDeps: true
       }
     }
   }

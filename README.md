@@ -14,10 +14,10 @@
 
 ### 后端
 - **运行时**: Node.js >= 18
-- **框架**: Koa / Express
-- **数据库**: MySQL
-- **缓存**: Redis
-- **ORM**: Prisma / Sequelize
+- **框架**: Koa
+- **数据库**: MySQL 8.0
+- **缓存**: Redis 7
+- **ORM**: Prisma
 
 ### CMS管理后台
 - **框架**: Vue3 + TypeScript
@@ -32,13 +32,17 @@
 
 ```
 creative-mall/              # 主仓库
+├── .env.example            # 环境变量模板
+├── docker-compose.yml      # 本地开发 Docker (MySQL + Redis)
+├── docker-compose.prod.yml # 生产环境 Docker 编排
+├── scripts/
+│   ├── start.ps1           # Windows 一键启动脚本
+│   └── build.ps1           # Windows 全量构建脚本
 ├── docs/                   # 项目文档
-│   ├── 01_PRD_产品需求文档.md
-│   ├── 02_技术开发文档.md
-│   └── 03_交互设计文档.md
-├── creative-mall-server/   # 后端服务
-├── creative-mall/          # 前端小程序
-└── creative-mall-cms/      # CMS管理后台
+├── deploy/                 # 部署配置 (Dockerfile, Nginx)
+├── creative-mall-server/   # 后端服务 (Koa + Prisma)
+├── creative-mall/          # 前端小程序 (uni-app)
+└── creative-mall-cms/      # CMS管理后台 (Vue3 + Element Plus)
 ```
 
 ## 核心功能
@@ -63,45 +67,87 @@ creative-mall/              # 主仓库
 ## 快速开始
 
 ### 环境要求
-- Node.js >= 18
-- MySQL >= 8.0
-- Redis >= 6.0
-- 微信开发者工具（小程序开发）
+| 工具 | 最低版本 | 说明 |
+|------|---------|------|
+| Node.js | >= 18 | 推荐使用 LTS 版本 |
+| npm | >= 9 | 随 Node.js 一起安装 |
+| Docker Desktop | 最新版 | 用于 MySQL + Redis |
+| 微信开发者工具 | 最新版 | 仅小程序开发需要 |
 
-### 安装依赖
+### 1. 初始化环境
 
-```bash
-# 后端
-cd creative-mall-server
-npm install
+```powershell
+# 复制环境变量模板
+cp .env.example .env
 
-# 前端
-cd creative-mall
-npm install
-
-# CMS
-cd creative-mall-cms
-npm install
+# 一键初始化（安装依赖 + 启动数据库 + 生成 Prisma Client）
+.\scripts\start.ps1
 ```
 
-### 本地开发
+> **手动初始化**（不使用脚本时）：
+> ```powershell
+> # 启动数据库
+> docker compose up -d mysql redis
+>
+> # 安装各模块依赖
+> cd creative-mall-server && npm install
+> cd ../creative-mall && npm install
+> cd ../creative-mall-cms && npm install
+>
+> # 生成 Prisma Client
+> cd creative-mall-server && npm run prisma:generate
+> ```
 
-```bash
-# 启动后端服务
+### 2. 启动开发服务
+
+在**三个独立终端窗口**中分别运行：
+
+```powershell
+# 终端 1 - 后端服务 (http://localhost:3000)
 cd creative-mall-server
 npm run dev
 
-# 启动前端（H5）
+# 终端 2 - 前端 H5 (http://localhost:5173)
 cd creative-mall
 npm run dev:h5
 
-# 启动前端（微信小程序）
-cd creative-mall
-npm run dev:mp-weixin
-
-# 启动CMS
+# 终端 3 - CMS 管理后台 (http://localhost:5174)
 cd creative-mall-cms
 npm run dev
+```
+
+> 微信小程序开发：在 `creative-mall` 目录运行 `npm run dev:mp-weixin`，然后用微信开发者工具打开 `dist/dev/mp-weixin` 目录。
+
+### 3. 数据库迁移（首次启动）
+
+```powershell
+cd creative-mall-server
+npm run prisma:migrate    # 执行数据库迁移
+npm run prisma:seed       # （可选）填充初始数据
+```
+
+## 构建
+
+### 全量构建
+
+```powershell
+.\scripts\build.ps1
+```
+
+### 单独构建
+
+```powershell
+# 后端 -> dist/
+cd creative-mall-server && npm run build
+
+# 前端 H5 -> dist/build/h5/
+cd creative-mall && npm run build:h5
+
+# 前端微信小程序 -> dist/build/mp-weixin/
+cd creative-mall && npm run build:mp-weixin
+
+# CMS -> dist/
+cd creative-mall-cms && npm run build
 ```
 
 ## 开发规范
@@ -144,21 +190,15 @@ chore: 构建/工具相关
 | 部署配置 | ✅ 完成 | Docker/Nginx |
 | 文档 | ✅ 完成 | PRD/技术/交互/部署 |
 
-## 启动脚本
+## 端口一览
 
-```bash
-# 启动数据库
-docker-compose up -d mysql redis
-
-# 启动后端
-cd creative-mall-server && npm install && npm run dev
-
-# 启动前端
-cd creative-mall && npm install && npm run dev:h5
-
-# 启动 CMS
-cd creative-mall-cms && npm install && npm run dev
-```
+| 服务 | 端口 | 说明 |
+|------|------|------|
+| MySQL | 3306 | 数据库 |
+| Redis | 6379 | 缓存 |
+| 后端 API | 3000 | Koa 服务 |
+| 前端 H5 | 5173 | Vite 开发服务器 |
+| CMS | 5174 | Vite 开发服务器 |
 
 ## 开发团队
 

@@ -157,9 +157,10 @@ const trends = reactive({
 const loadDashboardData = async () => {
   loading.value = true
   try {
-    const response = await getDashboardOverview()
-    const data: DashboardOverview = response.data
-    
+    const data: DashboardOverview = await getDashboardOverview()
+    if (!data || !data.today) {
+      throw new Error('Invalid data format from API')
+    }
     // 更新统计数据
     stats.orderCount = data.today.orderCount
     stats.salesAmount = data.today.salesAmount.toFixed(2)

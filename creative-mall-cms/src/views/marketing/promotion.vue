@@ -401,10 +401,8 @@ const loadPromotionList = async () => {
       pageSize: pagination.pageSize
     }
     const res = await getPromotionList(params)
-    if (res.success) {
-      promotionList.value = res.data.list
-      pagination.total = res.data.pagination.total
-    }
+    promotionList.value = res.list
+    pagination.total = res.pagination.total
   } catch (error) {
     console.error('加载促销活动列表失败:', error)
     ElMessage.error('加载促销活动列表失败')

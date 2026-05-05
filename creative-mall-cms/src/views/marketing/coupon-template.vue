@@ -351,10 +351,8 @@ const loadTemplateList = async () => {
       pageSize: pagination.pageSize
     }
     const res = await getCouponTemplateList(params)
-    if (res.success) {
-      templateList.value = res.data.list
-      pagination.total = res.data.pagination.total
-    }
+    templateList.value = res.list
+    pagination.total = res.pagination.total
   } catch (error) {
     console.error('加载优惠券模板列表失败:', error)
     ElMessage.error('加载优惠券模板列表失败')
@@ -394,13 +392,9 @@ const handleCreateSubmit = async (formEl: FormInstance | undefined) => {
           endTime: createFormData.endTime
         }
         const res = await createCouponTemplate(data)
-        if (res.success) {
-          ElMessage.success('优惠券模板创建成功')
-          createFormVisible.value = false
-          loadTemplateList()
-        } else {
-          ElMessage.error(res.message || '创建失败')
-        }
+        ElMessage.success('优惠券模板创建成功')
+        createFormVisible.value = false
+        loadTemplateList()
       } catch (error) {
         console.error('创建优惠券模板失败:', error)
         ElMessage.error('创建优惠券模板失败')
@@ -444,13 +438,9 @@ const handleEditSubmit = async (formEl: FormInstance | undefined) => {
           status: editFormData.status
         }
         const res = await updateCouponTemplate(editFormData.id, data)
-        if (res.success) {
-          ElMessage.success('优惠券模板更新成功')
-          editFormVisible.value = false
-          loadTemplateList()
-        } else {
-          ElMessage.error(res.message || '更新失败')
-        }
+        ElMessage.success('优惠券模板更新成功')
+        editFormVisible.value = false
+        loadTemplateList()
       } catch (error) {
         console.error('更新优惠券模板失败:', error)
         ElMessage.error('更新优惠券模板失败')
@@ -475,12 +465,8 @@ const handleDelete = (row: CouponTemplate) => {
     loading.value = true
     try {
       const res = await deleteCouponTemplate(row.id)
-      if (res.success) {
-        ElMessage.success('优惠券模板删除成功')
-        loadTemplateList()
-      } else {
-        ElMessage.error(res.message || '删除失败')
-      }
+      ElMessage.success('优惠券模板删除成功')
+      loadTemplateList()
     } catch (error) {
       console.error('删除优惠券模板失败:', error)
       ElMessage.error('删除优惠券模板失败')
@@ -523,13 +509,9 @@ const handleGrantSubmit = async (formEl: FormInstance | undefined) => {
           count: parseInt(grantFormData.count)
         }
         const res = await batchGrantCoupons(data)
-        if (res.success) {
-          ElMessage.success('优惠券发放成功')
-          grantFormVisible.value = false
-          loadTemplateList()
-        } else {
-          ElMessage.error(res.message || '发放失败')
-        }
+        ElMessage.success('优惠券发放成功')
+        grantFormVisible.value = false
+        loadTemplateList()
       } catch (error) {
         console.error('发放优惠券失败:', error)
         ElMessage.error('发放优惠券失败')

@@ -1,19 +1,18 @@
-import { OrderStateMachine, OrderStateMachineManager, OrderStatus, OrderStatusEvent } from '../src/services/stateMachine';
+// 使用类型安全的 Prisma mock
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    order: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    orderStatusHistory: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-    },
+// 创建 mock 对象
+let mockPrisma: MockPrismaClient;
+
+jest.mock('../src/utils/prisma', () => {
+  mockPrisma = createPrismaMock();
+  return {
+    prisma: mockPrisma,
   };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
 });
+
+import { OrderStateMachine, OrderStateMachineManager, OrderStatus, OrderStatusEvent } from '../src/services/stateMachine';
 
 describe('OrderStateMachine', () => {
   let stateMachine: OrderStateMachine;

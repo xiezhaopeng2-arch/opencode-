@@ -1,30 +1,17 @@
 import { userService } from '../src/services/userService';
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    user: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    userAddress: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      updateMany: jest.fn(),
-    },
-  };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
-});
+// 使用类型安全的 Prisma mock
+const mockPrisma: MockPrismaClient = createPrismaMock();
+
+jest.mock('../src/utils/prisma', () => ({
+  prisma: mockPrisma,
+}));
 
 describe('userService', () => {
-  let mockPrisma: any;
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockPrisma = new (require('@prisma/client').PrismaClient)();
+    clearAllMocks(mockPrisma);
   });
 
   describe('getProfile', () => {
@@ -46,7 +33,7 @@ describe('userService', () => {
         updatedAt: new Date(),
       };
 
-      mockPrisma.user.findUnique.mockResolvedValue(mockUser);
+      mockPrisma.user.findUnique.mockResolvedValue(mockUser as any);
 
       const result = await userService.getProfile(userId);
 

@@ -28,7 +28,7 @@ app.use(koaBody({
 }));
 
 // 静态文件服务 - 提供上传文件的访问
-app.use(serve(path.join(process.cwd(), 'uploads'), {
+app.use(serve(process.cwd(), {
   maxAge: 365 * 24 * 60 * 60 * 1000, // 缓存一年
 }));
 

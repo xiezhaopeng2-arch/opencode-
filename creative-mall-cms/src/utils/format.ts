@@ -9,6 +9,11 @@ export function formatDate(date: string | Date, format = 'YYYY-MM-DD HH:mm:ss'):
 }
 
 /**
+ * 格式化日期时间 (formatDate的别名)
+ */
+export const formatDateTime = formatDate
+
+/**
  * 格式化价格
  */
 export function formatPrice(price: number | string): string {

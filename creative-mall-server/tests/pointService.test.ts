@@ -1,44 +1,17 @@
 import { pointService } from '../src/services/pointService';
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    user: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    coupon: {
-      findUnique: jest.fn(),
-      findMany: jest.fn(),
-      update: jest.fn(),
-      fields: {
-        exchangeLimit: 'exchangeLimit',
-      },
-    },
-    pointsRecord: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      count: jest.fn(),
-    },
-    userCoupon: {
-      create: jest.fn(),
-    },
-    pointsExchangeRecord: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      count: jest.fn(),
-    },
-    $transaction: jest.fn(),
-  };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
-});
+// 使用类型安全的 Prisma mock
+const mockPrisma: MockPrismaClient = createPrismaMock();
+
+jest.mock('../src/utils/prisma', () => ({
+  prisma: mockPrisma,
+}));
 
 describe('pointService', () => {
-  let mockPrisma: any;
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockPrisma = new (require('@prisma/client').PrismaClient)();
+    clearAllMocks(mockPrisma);
   });
 
   describe('exchangeCoupon', () => {
@@ -52,7 +25,7 @@ describe('pointService', () => {
         isExchangeable: true,
         status: 'active',
         startTime: new Date('2024-01-01'),
-        endTime: new Date('2024-12-31'),
+        endTime: new Date('2027-12-31'), // 未来日期
         exchangeLimit: 10,
         exchangedCount: 5,
         pointsRequired: 100,
@@ -62,8 +35,8 @@ describe('pointService', () => {
       };
 
       // 设置模拟返回值
-      mockPrisma.coupon.findUnique.mockResolvedValue(mockCoupon);
-      mockPrisma.user.findUnique.mockResolvedValue(mockUser);
+      mockPrisma.coupon.findUnique.mockResolvedValue(mockCoupon as any);
+      mockPrisma.user.findUnique.mockResolvedValue(mockUser as any);
       mockPrisma.$transaction.mockImplementation(async (callback: any) => {
         return callback(mockPrisma);
       });
@@ -100,7 +73,7 @@ describe('pointService', () => {
         isExchangeable: true,
         status: 'active',
         startTime: new Date('2024-01-01'),
-        endTime: new Date('2024-12-31'),
+        endTime: new Date('2027-12-31'), // 未来日期
         exchangeLimit: 10,
         exchangedCount: 5,
         pointsRequired: 100,
@@ -126,8 +99,8 @@ describe('pointService', () => {
         name: '测试优惠券',
         isExchangeable: false, // 设置为不可兑换
         status: 'active',
-        startTime: '2024-01-01T00:00:00.000Z', // ISO字符串
-        endTime: '2027-12-31T23:59:59.999Z', // ISO字符串
+        startTime: new Date('2024-01-01'),
+        endTime: new Date('2027-12-31'), // 未来日期
         exchangeLimit: 10,
         exchangedCount: 5,
         pointsRequired: 100,

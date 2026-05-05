@@ -1,29 +1,16 @@
-const { PrismaClient } = require('@prisma/client');
+// 使用类型安全的 Prisma mock
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    couponTemplate: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      findUnique: jest.fn(),
-    },
-    userCoupon: {
-      count: jest.fn(),
-    },
-  };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
-});
+const mockPrisma: MockPrismaClient = createPrismaMock();
+
+jest.mock('../src/utils/prisma', () => ({
+  prisma: mockPrisma,
+}));
 
 describe('Marketing Tools Module', () => {
-  let mockPrisma: any;
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockPrisma = new PrismaClient();
+    clearAllMocks(mockPrisma);
   });
 
   describe('Database Models', () => {
@@ -43,7 +30,7 @@ describe('Marketing Tools Module', () => {
         updatedAt: new Date(),
       };
 
-      mockPrisma.couponTemplate.create.mockResolvedValue(mockTemplate);
+      mockPrisma.couponTemplate.create.mockResolvedValue(mockTemplate as any);
 
       const result = await mockPrisma.couponTemplate.create({
         data: {

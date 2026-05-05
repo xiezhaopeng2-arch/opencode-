@@ -10,12 +10,12 @@ import {
   grantPoints,
   getPointsStats
 } from '../../controllers/marketing/pointsRuleController';
-import { auth } from '../../middlewares/auth';
+import { adminAuth } from '../../middlewares/auth';
 
 const router = new Router();
 
 // 所有路由都需要管理员权限
-router.use(auth);
+router.use(adminAuth);
 
 // 积分规则管理
 router.get('/rules', getPointsRuleList);

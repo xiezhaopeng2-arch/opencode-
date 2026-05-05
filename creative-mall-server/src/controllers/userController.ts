@@ -1,7 +1,7 @@
 import { Context } from 'koa';
 import { userService, CreateAddressData } from '../services/userService';
 import { success, fail } from '../utils/response';
-import { AuthPayload } from '../middlewares/auth';
+import { UserPayload } from '../middlewares/auth';
 import path from 'path';
 import fs from 'fs';
 
@@ -11,7 +11,7 @@ export const userController = {
    * 获取用户信息
    */
   async getProfile(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     
     try {
       const profile = await userService.getProfile(user.userId);
@@ -43,7 +43,7 @@ export const userController = {
    * 更新用户信息
    */
   async updateProfile(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     const data = ctx.request.body as { 
       nickname?: string; 
       avatar?: string; 
@@ -78,7 +78,7 @@ export const userController = {
    * 获取地址列表
    */
   async getAddresses(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
 
     try {
       const addresses = await userService.getAddresses(user.userId);
@@ -104,7 +104,7 @@ export const userController = {
    * 新增地址
    */
   async createAddress(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     const data = ctx.request.body as CreateAddressData;
 
     // 验证必填字段
@@ -136,7 +136,7 @@ export const userController = {
    * 更新地址
    */
   async updateAddress(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     const addressId = parseInt(ctx.params.id, 10);
     const data = ctx.request.body as CreateAddressData;
 
@@ -179,7 +179,7 @@ export const userController = {
    * 删除地址
    */
   async deleteAddress(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     const addressId = parseInt(ctx.params.id, 10);
 
     if (isNaN(addressId)) {
@@ -200,7 +200,7 @@ export const userController = {
    * 上传用户头像
    */
   async uploadAvatar(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     
     try {
       const files = (ctx.request as any).files;
@@ -264,7 +264,7 @@ export const userController = {
    * 获取用户资料完整性
    */
   async getProfileCompleteness(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     
     try {
       const result = await userService.getProfileCompleteness(user.userId);

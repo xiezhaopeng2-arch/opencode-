@@ -3,14 +3,20 @@ import request from '../request'
 export interface User {
   id: number
   openid?: string
+  unionid?: string
   phone?: string
   nickname?: string
   avatar?: string
   gender: number
   points: number
-  balance: string
+  balance: number
   status: number
+  birthday?: string
+  email?: string
+  loginType: string
+  emailVerified: boolean
   createdAt: string
+  updatedAt: string
 }
 
 export interface UserListParams {
@@ -36,5 +42,5 @@ export const getUserList = (params: UserListParams) => {
 
 // 获取用户详情
 export const getUserDetail = (id: number) => {
-  return request.get<User>(`/api/admin/users/${id}`)
+  return request.get<User>(`/admin/users/${id}`)
 }

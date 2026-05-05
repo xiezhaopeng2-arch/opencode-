@@ -5,23 +5,18 @@ import {
   updateCouponTemplate,
   deleteCouponTemplate
 } from '../src/controllers/marketing/couponTemplateController';
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
+import { Decimal } from '@prisma/client/runtime/library';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    couponTemplate: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      findUnique: jest.fn(),
-    },
-    userCoupon: {
-      count: jest.fn(),
-    },
+// 使用类型安全的 Prisma mock
+let mockPrisma: MockPrismaClient;
+
+jest.mock('../src/utils/prisma', () => {
+  mockPrisma = createPrismaMock();
+  return {
+    prisma: mockPrisma,
   };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
 });
 
 // 模拟 response utils
@@ -37,11 +32,9 @@ jest.mock('../src/utils/response', () => ({
 
 describe('CouponTemplateController', () => {
   let mockCtx: any;
-  let mockPrisma: any;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockPrisma = new (require('@prisma/client').PrismaClient)();
+    clearAllMocks(mockPrisma);
     
     mockCtx = {
       query: {},
@@ -61,8 +54,8 @@ describe('CouponTemplateController', () => {
           id: 1,
           name: '测试优惠券',
           type: 'fixed',
-          value: 10,
-          minAmount: 100,
+          value: new Decimal(10),
+          minAmount: new Decimal(100),
           totalCount: 100,
           usedCount: 10,
           startTime: new Date(),
@@ -70,6 +63,10 @@ describe('CouponTemplateController', () => {
           status: 'active',
           createdAt: new Date(),
           updatedAt: new Date(),
+          dailyLimit: 0,
+          isNewUserCoupon: false,
+          totalLimit: 0,
+          weeklyLimit: 0,
           _count: { userCoupons: 10 }
         }
       ];
@@ -171,9 +168,23 @@ describe('CouponTemplateController', () => {
       mockPrisma.couponTemplate.findUnique.mockResolvedValue({
         id: 1,
         name: '测试优惠券',
+        type: 'fixed',
+        value: new Decimal(10),
+        minAmount: new Decimal(100),
+        totalCount: 100,
+        usedCount: 10,
+        startTime: new Date(),
+        endTime: new Date(),
+        status: 'active',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        dailyLimit: 0,
+        isNewUserCoupon: false,
+        totalLimit: 0,
+        weeklyLimit: 0,
       });
       mockPrisma.userCoupon.count.mockResolvedValue(0);
-      mockPrisma.couponTemplate.delete.mockResolvedValue({});
+      mockPrisma.couponTemplate.delete.mockResolvedValue({} as any);
 
       await deleteCouponTemplate(mockCtx);
 
@@ -188,6 +199,20 @@ describe('CouponTemplateController', () => {
       mockPrisma.couponTemplate.findUnique.mockResolvedValue({
         id: 1,
         name: '测试优惠券',
+        type: 'fixed',
+        value: new Decimal(10),
+        minAmount: new Decimal(100),
+        totalCount: 100,
+        usedCount: 10,
+        startTime: new Date(),
+        endTime: new Date(),
+        status: 'active',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        dailyLimit: 0,
+        isNewUserCoupon: false,
+        totalLimit: 0,
+        weeklyLimit: 0,
       });
       mockPrisma.userCoupon.count.mockResolvedValue(5);
 

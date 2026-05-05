@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect x="40" y="60" width="120" height="90" rx="10" fill="#f0f0f0" stroke="#ccc" stroke-width="2"/>
+  <circle cx="100" cy="100" r="25" fill="#ddd"/>
+  <path d="M90 100 L100 90 L110 100 L100 110 Z" fill="#999"/>
+  <text x="100" y="170" text-anchor="middle" fill="#999" font-size="14">购物车为空</text>
+</svg>

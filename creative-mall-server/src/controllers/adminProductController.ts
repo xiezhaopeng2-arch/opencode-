@@ -4,6 +4,28 @@ import { productService } from '../services/productService';
 
 export const adminProductController = {
   /**
+   * GET /api/admin/products
+   * 获取商品列表（管理端）
+   */
+  async list(ctx: Context) {
+    try {
+      const { keyword, status, categoryId, page = 1, pageSize = 10 } = ctx.query;
+
+      const data = await productService.getAdminProductList({
+        keyword: keyword as string | undefined,
+        status: status !== undefined ? Number(status) : undefined,
+        categoryId: categoryId ? Number(categoryId) : undefined,
+        page: Number(page),
+        pageSize: Number(pageSize),
+      });
+
+      success(ctx, data);
+    } catch (error) {
+      fail(ctx, error.message || '获取商品列表失败', 500);
+    }
+  },
+
+  /**
    * POST /api/admin/products
    * 创建商品
    */

@@ -1,8 +1,6 @@
 import { Context } from 'koa';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../utils/prisma';
 import { success, fail } from '../../utils/response';
-
-const prisma = new PrismaClient();
 
 // 获取营销概览数据
 export const getMarketingOverview = async (ctx: Context) => {

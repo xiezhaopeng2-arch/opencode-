@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../utils/prisma';
 import { PaymentStatus } from '@prisma/client';
 import { payService } from './payService';
-
-const prisma = new PrismaClient();
 
 // 支付状态管理服务
 export const paymentService = {

@@ -1,11 +1,11 @@
 import Router from 'koa-router';
 import { adminReviewController } from '../controllers/adminReviewController';
-import { auth } from '../middlewares/auth';
+import { adminAuth } from '../middlewares/auth';
 
 const router = new Router();
 
-// 所有路由都需要鉴权
-router.use(auth);
+// 所有路由都需要管理员鉴权
+router.use(adminAuth);
 
 // GET /api/admin/reviews - 获取评论列表
 router.get('/', adminReviewController.getList);

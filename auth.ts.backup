@@ -1,0 +1,89 @@
+import { Context, Next } from 'koa';
+import { verifyUserToken, verifyAdminToken } from '../utils/jwt';
+
+export interface UserPayload {
+  userId: number;
+  type: 'user';
+}
+
+export interface AdminPayload {
+  adminId: number;
+  username: string;
+  role: string;
+  type: 'admin';
+}
+
+/**
+ * 用户鉴权中间件
+ */
+export async function userAuth(ctx: Context, next: Next) {
+  const token = ctx.headers.authorization?.replace('Bearer ', '');
+
+  if (!token) {
+    ctx.status = 401;
+    ctx.body = { code: 401, message: '未登录', data: null };
+    return;
+  }
+
+  try {
+    const payload = verifyUserToken(token);
+    ctx.state.user = { userId: payload.userId, type: 'user' } as UserPayload;
+    await next();
+  } catch {
+    ctx.status = 401;
+    ctx.body = { code: 401, message: '登录已过期', data: null };
+  }
+}
+
+/**
+ * 管理员鉴权中间件
+ */
+export async function adminAuth(ctx: Context, next: Next) {
+  const token = ctx.headers.authorization?.replace('Bearer ', '');
+
+  if (!token) {
+    ctx.status = 401;
+    ctx.body = { code: 401, message: '未登录', data: null };
+    return;
+  }
+
+  try {
+    const payload = verifyAdminToken(token);
+    ctx.state.admin = { ...payload, type: 'admin' } as AdminPayload;
+    await next();
+  } catch {
+    ctx.status = 401;
+    ctx.body = { code: 401, message: '登录已过期', data: null };
+  }
+}
+
+/**
+ * 统一鉴权中间件（同时支持用户和管理员）
+ * 通过 token 内容自动识别身份类型
+ */
+export async function auth(ctx: Context, next: Next) {
+  const token = ctx.headers.authorization?.replace('Bearer ', '');
+
+  if (!token) {
+    ctx.status = 401;
+    ctx.body = { code: 401, message: '未登录', data: null };
+    return;
+  }
+
+  try {
+    const payload = verifyAdminToken(token);
+    ctx.state.admin = { ...payload, type: 'admin' } as AdminPayload;
+    ctx.state.user = null;
+    await next();
+  } catch {
+    try {
+      const payload = verifyUserToken(token);
+      ctx.state.user = { userId: payload.userId, type: 'user' } as UserPayload;
+      ctx.state.admin = null;
+      await next();
+    } catch {
+      ctx.status = 401;
+      ctx.body = { code: 401, message: '登录已过期', data: null };
+    }
+  }
+}

@@ -1,6 +1,5 @@
-import { PrismaClient, User, UserAddress } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { User, UserAddress } from '@prisma/client';
+import { prisma } from '../utils/prisma';
 
 export interface UpdateProfileData {
   nickname?: string;

@@ -1,13 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../utils/prisma';
 import { OrderStateMachineManager } from './orderStateMachineManager';
-import { 
-  OrderStatus, 
-  OrderStatusEvent, 
-  StatusTransitionContext,
-  StatusTransitionHistory 
-} from './orderStatusEnums';
-
-const prisma = new PrismaClient();
+import { OrderStatus, OrderStatusEvent, StatusTransitionContext, StatusTransitionHistory } from './orderStatusEnums';
 
 export class OrderStateMachineService {
   private static instance: OrderStateMachineService;

@@ -30,6 +30,7 @@
               list-type="picture-card"
               :auto-upload="false"
               :on-change="handleImageChange"
+              :on-remove="handleImageRemove"
               :file-list="fileList"
               :limit="5"
               :on-exceed="handleExceed"
@@ -225,6 +226,17 @@ function handleExceed() {
   ElMessage.warning('最多只能上传5张图片')
 }
 
+// 处理图片删除：同步移除 form.images 中的对应 URL
+function handleImageRemove(uploadFile: any) {
+  const url = uploadFile.url
+  if (url) {
+    const index = form.images.indexOf(url)
+    if (index > -1) {
+      form.images.splice(index, 1)
+    }
+  }
+}
+
 // 添加SKU
 function addSku() {
   form.skus.push({
@@ -337,7 +349,8 @@ async function fetchDetail() {
     // 初始化文件列表，用于显示已上传的图片
     fileList.value = form.images.map((url, index) => ({
       name: `图片${index + 1}`,
-      url: url
+      url: url,
+      status: 'success'
     }))
     
     form.description = product.content || ''

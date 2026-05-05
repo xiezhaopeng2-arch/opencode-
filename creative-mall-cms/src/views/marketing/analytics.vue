@@ -271,9 +271,7 @@ const userProfileAnalytics = reactive({
 const loadOverview = async () => {
   try {
     const res = await getMarketingOverview()
-    if (res.success) {
-      Object.assign(overview, res.data)
-    }
+    Object.assign(overview, res)
   } catch (error) {
     console.error('加载营销概览失败:', error)
   }
@@ -283,9 +281,7 @@ const loadOverview = async () => {
 const loadCouponAnalytics = async () => {
   try {
     const res = await getCouponAnalytics()
-    if (res.success) {
-      Object.assign(couponAnalytics, res.data)
-    }
+    Object.assign(couponAnalytics, res)
   } catch (error) {
     console.error('加载优惠券分析失败:', error)
   }
@@ -295,9 +291,7 @@ const loadCouponAnalytics = async () => {
 const loadPointsAnalytics = async () => {
   try {
     const res = await getPointsAnalytics()
-    if (res.success) {
-      Object.assign(pointsAnalytics, res.data)
-    }
+    Object.assign(pointsAnalytics, res)
   } catch (error) {
     console.error('加载积分分析失败:', error)
   }
@@ -307,9 +301,7 @@ const loadPointsAnalytics = async () => {
 const loadPromotionAnalytics = async () => {
   try {
     const res = await getPromotionAnalytics()
-    if (res.success) {
-      Object.assign(promotionAnalytics, res.data)
-    }
+    Object.assign(promotionAnalytics, res)
   } catch (error) {
     console.error('加载活动分析失败:', error)
   }
@@ -319,9 +311,7 @@ const loadPromotionAnalytics = async () => {
 const loadUserProfileAnalytics = async () => {
   try {
     const res = await getUserProfileAnalytics()
-    if (res.success) {
-      Object.assign(userProfileAnalytics, res.data)
-    }
+    Object.assign(userProfileAnalytics, res)
   } catch (error) {
     console.error('加载用户画像分析失败:', error)
   }
@@ -332,13 +322,9 @@ const handleExport = async (type: string) => {
   loading.value = true
   try {
     const res = await exportMarketingData({ type })
-    if (res.success) {
-      // 这里可以处理导出的数据，比如下载为文件
-      ElMessage.success('数据导出成功')
-      console.log('导出数据:', res.data)
-    } else {
-      ElMessage.error(res.message || '导出失败')
-    }
+    // 这里可以处理导出的数据，比如下载为文件
+    ElMessage.success('数据导出成功')
+    console.log('导出数据:', res)
   } catch (error) {
     console.error('导出数据失败:', error)
     ElMessage.error('导出数据失败')

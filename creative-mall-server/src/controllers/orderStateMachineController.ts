@@ -21,10 +21,11 @@ export const orderStateMachineController = {
         return;
       }
 
+      const operatorType: 'user' | 'admin' | 'system' = userId ? 'user' : 'system';
       const context = {
         orderId,
         userId,
-        operatorType: userId ? 'user' : 'system',
+        operatorType,
         reason,
         metadata
       };
@@ -117,10 +118,11 @@ export const orderStateMachineController = {
         return;
       }
 
+      const operatorType: 'user' | 'admin' | 'system' = 'admin';
       const context = {
         orderId,
         userId: adminId,
-        operatorType: 'admin',
+        operatorType,
         reason,
         metadata
       };

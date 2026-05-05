@@ -19,8 +19,20 @@
     <h3 class="mb-20">商品信息</h3>
     <el-table :data="orderInfo.products" border>
       <el-table-column label="商品图片" width="100">
-        <template #default>
-          <el-image style="width: 60px; height: 60px" src="" fit="cover" />
+        <template #default="{ row }">
+          <el-image 
+            style="width: 60px; height: 60px" 
+            :src="row.image" 
+            fit="cover"
+            :preview-src-list="row.image ? [row.image] : []"
+          >
+            <template #error>
+              <div class="image-slot">
+                <el-icon><Picture /></el-icon>
+                <span>无图片</span>
+              </div>
+            </template>
+          </el-image>
         </template>
       </el-table-column>
       <el-table-column prop="name" label="商品名称" />
@@ -61,6 +73,12 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { getOrderDetail, shipOrder } from '@/api'
+import dayjs from 'dayjs'
+import { Picture } from '@element-plus/icons-vue'
+
+// API 基础地址
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 const route = useRoute()
 const router = useRouter()
@@ -87,6 +105,8 @@ function getStatusType(status: number) {
     3: '',
     4: 'success',
     5: 'info',
+    6: 'warning',
+    7: 'info',
   }
   return types[status] || 'info'
 }
@@ -95,47 +115,116 @@ function getStatusText(status: number) {
   const texts: Record<number, string> = {
     1: '待付款',
     2: '待发货',
-    3: '已发货',
+    3: '待收货',
     4: '已完成',
     5: '已取消',
+    6: '退款中',
+    7: '已退款',
   }
   return texts[status] || '未知'
 }
 
 async function handleShip() {
   try {
-    await ElMessageBox.prompt('请输入快递单号', '发货', {
+    const { value } = await ElMessageBox.prompt('请输入快递单号', '发货', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       inputPattern: /\S+/,
       inputErrorMessage: '请输入快递单号',
     })
-    // TODO: 调用发货 API
+    
+    const orderId = parseInt(route.params.id as string)
+    await shipOrder(orderId, value)
     orderInfo.value.status = 3
     ElMessage.success('发货成功')
-  } catch {
-    // 取消操作
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('发货失败:', error)
+      ElMessage.error('发货失败')
+    }
   }
 }
 
 async function fetchDetail() {
-  // TODO: 调用实际 API
-  orderInfo.value = {
-    orderNo: route.params.id as string,
-    buyer: '张三',
-    phone: '13800138000',
-    address: '广西南宁市青秀区民族大道100号',
-    status: 2,
-    createdAt: '2024-03-15 10:30:00',
-    paidAt: '2024-03-15 10:32:00',
-    productAmount: '279.00',
-    freight: '10.00',
-    discount: '10.00',
-    totalAmount: '279.00',
-    products: [
-      { name: '广西民族风情帆布袋', price: '39.00', quantity: 2 },
-      { name: '桂林山水冰箱贴', price: '25.00', quantity: 3 },
-    ],
+  try {
+    const orderId = route.params.id as string
+    const res = await getOrderDetail(parseInt(orderId))
+    
+    // 映射API数据到组件数据结构
+    orderInfo.value = {
+      orderNo: res.orderNo,
+      buyer: res.receiver,
+      phone: res.phone,
+      address: res.address,
+      status: res.status,
+      createdAt: dayjs(res.createdAt).format('YYYY-MM-DD HH:mm:ss'),
+      paidAt: res.payTime ? dayjs(res.payTime).format('YYYY-MM-DD HH:mm:ss') : '',
+      productAmount: res.totalAmount,
+      freight: res.freightAmount,
+      discount: res.discountAmount,
+      totalAmount: res.payAmount,
+      products: res.items.map(item => {
+        // 详细调试：输出图片URL原始值
+        console.log('=== 图片URL调试信息 ===')
+        console.log('商品图片URL原始值:', item.image)
+        console.log('商品图片URL类型:', typeof item.image)
+        console.log('商品ID:', item.id)
+        console.log('商品名称:', item.productName)
+        
+        // 处理图片URL：/uploads 路径不需要添加 /api 前缀
+        let imageUrl = item.image || ''
+        
+        // 清理可能的多余字符
+        if (imageUrl) {
+          imageUrl = imageUrl.trim()
+        }
+        
+        // 如果图片URL不是以http开头，且不是以/开头，添加前导/
+        if (imageUrl && !imageUrl.startsWith('http') && !imageUrl.startsWith('/')) {
+          imageUrl = `/${imageUrl}`
+        }
+        
+        // 只有非 /uploads 路径才添加 BASE_URL（/api）前缀
+        // /uploads 路径由 Vite 代理直接转发到后端
+        if (imageUrl && !imageUrl.startsWith('http') && !imageUrl.startsWith('/uploads')) {
+          const base = BASE_URL.endsWith('/') ? BASE_URL.slice(0, -1) : BASE_URL
+          imageUrl = `${base}${imageUrl}`
+        }
+        
+        console.log('清理后的图片URL:', imageUrl)
+        console.log('最终完整URL:', imageUrl || '无URL')
+        
+        // 检查URL是否可访问
+        if (imageUrl) {
+          fetch(imageUrl, { method: 'HEAD' })
+            .then(response => {
+              console.log(`图片URL ${imageUrl} 状态:`, response.status, response.statusText)
+              if (!response.ok) {
+                console.error('图片加载失败，状态码:', response.status)
+              }
+            })
+            .catch(error => {
+              console.error('图片请求失败:', error)
+            })
+        }
+        
+        // 如果图片URL为空，使用默认占位图
+        if (!imageUrl) {
+          console.log('图片URL为空，使用默认图片')
+          imageUrl = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIGZpbGw9IiNFNUU1RTUiLz48cGF0aCBkPSJNMjUgMjVIMzVWMzVIMjVWMjVaIiBmaWxsPSIjOUI5QjlCIi8+PHBhdGggZD0iTTM1IDI1SDM1LjA1VjM1SDM1VjI1WiIgZmlsbD0iIzlCOUI5QiIvPjwvc3ZnPg=='
+        }
+        
+        return {
+          name: item.productName,
+          price: item.price,
+          quantity: item.quantity,
+          image: imageUrl
+        }
+      })
+    }
+  } catch (error) {
+    console.error('获取订单详情失败:', error)
+    ElMessage.error('获取订单详情失败')
   }
 }
 

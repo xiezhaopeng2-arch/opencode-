@@ -1,11 +1,8 @@
 import { Context } from 'koa';
-import jwt from 'jsonwebtoken';
-import { config } from '../config';
-
-// 硬编码管理员账号（生产环境应存入数据库）
-const ADMIN_ACCOUNTS = [
-  { id: 1, username: 'admin', password: 'admin123', nickname: '超级管理员' },
-];
+import bcrypt from 'bcrypt';
+import { prisma } from '../utils/prisma';
+import { generateAdminToken, verifyToken } from '../utils/jwt';
+import { success, fail } from '../utils/response';
 
 export interface AdminPayload {
   adminId: number;
@@ -22,43 +19,46 @@ export const adminController = {
     const { username, password } = ctx.request.body as { username: string; password: string };
 
     if (!username || !password) {
-      ctx.status = 400;
-      ctx.body = { code: 400, message: '用户名和密码不能为空', data: null };
-      return;
+      return fail(ctx, '用户名和密码不能为空', 400);
     }
 
-    const admin = ADMIN_ACCOUNTS.find(
-      (a) => a.username === username && a.password === password
-    );
+    try {
+      const admin = await prisma.admin.findUnique({
+        where: { username },
+      });
 
-    if (!admin) {
-      ctx.status = 401;
-      ctx.body = { code: 401, message: '用户名或密码错误', data: null };
-      return;
-    }
+      if (!admin) {
+        return fail(ctx, '用户名或密码错误', 401);
+      }
 
-    const payload: AdminPayload = {
-      adminId: admin.id,
-      username: admin.username,
-      role: 'admin',
-    };
+      if (admin.status === 0) {
+        return fail(ctx, '账号已被禁用', 401);
+      }
 
-    const token = jwt.sign(payload, config.jwtSecret, {
-      expiresIn: config.jwtExpiresIn,
-    } as jwt.SignOptions);
+      const passwordValid = await bcrypt.compare(password, admin.password);
+      if (!passwordValid) {
+        return fail(ctx, '用户名或密码错误', 401);
+      }
 
-    ctx.body = {
-      code: 0,
-      message: '登录成功',
-      data: {
+      const token = generateAdminToken({
+        adminId: admin.id,
+        username: admin.username,
+        role: admin.role,
+      });
+
+      success(ctx, {
         token,
         admin: {
           id: admin.id,
           username: admin.username,
           nickname: admin.nickname,
+          role: admin.role,
         },
-      },
-    };
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '登录失败';
+      fail(ctx, message, 500);
+    }
   },
 
   /**
@@ -66,30 +66,30 @@ export const adminController = {
    * 获取管理员信息
    */
   async getProfile(ctx: Context) {
-    const user = ctx.state.user as AdminPayload;
+    const payload = ctx.state.user as AdminPayload;
 
-    if (!user) {
-      ctx.status = 401;
-      ctx.body = { code: 401, message: '未登录', data: null };
-      return;
+    if (!payload || !payload.adminId) {
+      return fail(ctx, '未登录', 401);
     }
 
-    const admin = ADMIN_ACCOUNTS.find((a) => a.id === user.adminId);
+    try {
+      const admin = await prisma.admin.findUnique({
+        where: { id: payload.adminId },
+      });
 
-    if (!admin) {
-      ctx.status = 404;
-      ctx.body = { code: 404, message: '管理员不存在', data: null };
-      return;
-    }
+      if (!admin) {
+        return fail(ctx, '管理员不存在', 404);
+      }
 
-    ctx.body = {
-      code: 0,
-      message: 'success',
-      data: {
+      success(ctx, {
         id: admin.id,
         username: admin.username,
         nickname: admin.nickname,
-      },
-    };
+        role: admin.role,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '获取管理员信息失败';
+      fail(ctx, message, 500);
+    }
   },
 };

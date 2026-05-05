@@ -2,170 +2,163 @@
 
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import * as cartApi from '@/api/cart'
 
-// 购物车商品类型
 export interface CartItem {
-  id: string | number
-  productId: string | number
-  name: string
+  id: number
+  productId: number
+  skuId: number | null
+  productName: string
+  skuName: string | null
   image: string
-  price: number
+  price: string
+  stock: number
   quantity: number
-  skuId?: string | number
-  skuName?: string
   selected: boolean
 }
 
-const CART_STORAGE_KEY = 'cart_items'
-
 export const useCartStore = defineStore('cart', () => {
-  // 状态
   const items = ref<CartItem[]>([])
-  
-  // 计算属性
+  const loading = ref(false)
+  const initialized = ref(false)
+
   const totalCount = computed(() => {
     return items.value.reduce((sum, item) => sum + item.quantity, 0)
   })
-  
+
   const selectedItems = computed(() => {
     return items.value.filter(item => item.selected)
   })
-  
+
   const selectedCount = computed(() => {
     return selectedItems.value.reduce((sum, item) => sum + item.quantity, 0)
   })
-  
+
   const totalPrice = computed(() => {
-    return selectedItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
+    return selectedItems.value.reduce((sum, item) => sum + parseFloat(item.price) * item.quantity, 0).toFixed(2)
   })
-  
+
   const isAllSelected = computed(() => {
     return items.value.length > 0 && items.value.every(item => item.selected)
   })
-  
-  // 保存到本地存储
-  const saveToStorage = () => {
-    uni.setStorageSync(CART_STORAGE_KEY, items.value)
-  }
-  
-  // 从本地存储加载
-  const loadFromStorage = () => {
-    const stored = uni.getStorageSync(CART_STORAGE_KEY)
-    if (stored) {
-      items.value = stored
+
+  const isEmpty = computed(() => items.value.length === 0)
+
+  const fetchCart = async () => {
+    loading.value = true
+    try {
+      const data = await cartApi.getCart()
+      // 处理图片相对路径：拼接基础 URL
+      const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+      items.value = data.items.map(item => ({
+        ...item,
+        image: item.image && !item.image.startsWith('http') && baseUrl
+          ? `${baseUrl.replace(/\/$/, '')}/${item.image.replace(/^\//, '')}`
+          : item.image
+      }))
+      initialized.value = true
+    } catch (e: any) {
+      console.error('获取购物车失败:', e)
+    } finally {
+      loading.value = false
     }
   }
-  
-  // 添加商品
-  const addItem = (product: Omit<CartItem, 'id' | 'selected'>) => {
-    const existIndex = items.value.findIndex(
-      item => item.productId === product.productId && item.skuId === product.skuId
-    )
-    
-    if (existIndex > -1) {
-      items.value[existIndex].quantity += product.quantity
-    } else {
-      items.value.push({
-        ...product,
-        id: Date.now().toString(),
-        selected: true
-      })
+
+  const addItem = async (productId: number, skuId: number | null, quantity: number) => {
+    try {
+      await cartApi.addCart(productId, skuId, quantity)
+      await fetchCart()
+    } catch (e: any) {
+      uni.showToast({ title: e.message || '加入购物车失败', icon: 'none' })
+      throw e
     }
-    
-    saveToStorage()
   }
-  
-  // 更新数量
-  const updateQuantity = (id: string | number, quantity: number) => {
-    const item = items.value.find(item => item.id === id)
-    if (item) {
-      if (quantity <= 0) {
-        removeItem(id)
-      } else {
+
+  const updateQuantity = async (id: number, quantity: number) => {
+    if (quantity <= 0) {
+      await removeItem(id)
+      return
+    }
+    try {
+      await cartApi.updateCartQuantity(id, quantity)
+      const item = items.value.find(i => i.id === id)
+      if (item) {
         item.quantity = quantity
-        saveToStorage()
       }
+    } catch (e: any) {
+      uni.showToast({ title: e.message || '更新数量失败', icon: 'none' })
     }
   }
-  
-  // 增加数量
-  const increaseQuantity = (id: string | number) => {
-    const item = items.value.find(item => item.id === id)
-    if (item) {
-      item.quantity++
-      saveToStorage()
+
+  const removeItem = async (id: number) => {
+    try {
+      await cartApi.removeCartItem(id)
+      const index = items.value.findIndex(i => i.id === id)
+      if (index > -1) {
+        items.value.splice(index, 1)
+      }
+    } catch (e: any) {
+      uni.showToast({ title: e.message || '删除失败', icon: 'none' })
     }
   }
-  
-  // 减少数量
-  const decreaseQuantity = (id: string | number) => {
-    const item = items.value.find(item => item.id === id)
-    if (item && item.quantity > 1) {
-      item.quantity--
-      saveToStorage()
-    }
-  }
-  
-  // 移除商品
-  const removeItem = (id: string | number) => {
-    const index = items.value.findIndex(item => item.id === id)
-    if (index > -1) {
-      items.value.splice(index, 1)
-      saveToStorage()
-    }
-  }
-  
-  // 切换选中状态
-  const toggleSelect = (id: string | number) => {
-    const item = items.value.find(item => item.id === id)
-    if (item) {
-      item.selected = !item.selected
-      saveToStorage()
-    }
-  }
-  
-  // 全选/取消全选
-  const toggleSelectAll = () => {
-    const newSelected = !isAllSelected.value
-    items.value.forEach(item => {
+
+  const toggleSelect = async (id: number) => {
+    const item = items.value.find(i => i.id === id)
+    if (!item) return
+    
+    const newSelected = !item.selected
+    try {
+      await cartApi.toggleCartSelect(id, newSelected)
       item.selected = newSelected
-    })
-    saveToStorage()
+    } catch (e: any) {
+      uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+    }
   }
-  
-  // 清空购物车
+
+  const toggleSelectAll = async () => {
+    const newSelected = !isAllSelected.value
+    try {
+      await cartApi.selectAllCart(newSelected)
+      items.value.forEach(item => {
+        item.selected = newSelected
+      })
+    } catch (e: any) {
+      uni.showToast({ title: e.message || '操作失败', icon: 'none' })
+    }
+  }
+
+  const removeSelected = async () => {
+    if (selectedItems.value.length === 0) return
+    
+    try {
+      await cartApi.clearSelectedCart()
+      items.value = items.value.filter(item => !item.selected)
+    } catch (e: any) {
+      uni.showToast({ title: e.message || '删除失败', icon: 'none' })
+    }
+  }
+
   const clearCart = () => {
     items.value = []
-    saveToStorage()
   }
-  
-  // 清除已选商品
-  const clearSelected = () => {
-    items.value = items.value.filter(item => !item.selected)
-    saveToStorage()
-  }
-  
-  // 初始化
-  const init = () => {
-    loadFromStorage()
-  }
-  
+
   return {
     items,
+    loading,
+    initialized,
     totalCount,
     selectedItems,
     selectedCount,
     totalPrice,
     isAllSelected,
+    isEmpty,
+    fetchCart,
     addItem,
     updateQuantity,
-    increaseQuantity,
-    decreaseQuantity,
     removeItem,
     toggleSelect,
     toggleSelectAll,
-    clearCart,
-    clearSelected,
-    init
+    removeSelected,
+    clearCart
   }
 })

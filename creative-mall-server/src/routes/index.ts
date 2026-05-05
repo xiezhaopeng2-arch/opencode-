@@ -23,6 +23,7 @@ import marketingRoutes from './marketing';
 import reviewRoutes from './review';
 import payRoutes from './pay';
 import orderTimeoutRoutes from './orderTimeout';
+import productUploadRoutes from './productUpload';
 
 const router = new Router();
 
@@ -87,6 +88,9 @@ router.use('/api/marketing', marketingRoutes.routes(), marketingRoutes.allowedMe
 
 // Review routes - /api/reviews/*
 router.use('/api', reviewRoutes.routes(), reviewRoutes.allowedMethods());
+
+// Product upload routes - /api/upload/*
+router.use('/api', productUploadRoutes.routes(), productUploadRoutes.allowedMethods());
 
 // Pay routes - /api/pay/*
 router.use('/api/pay', payRoutes.routes(), payRoutes.allowedMethods());

@@ -1,15 +1,15 @@
 import Router from 'koa-router';
 import { cartController } from '../controllers/cartController';
-import { auth } from '../middlewares/auth';
+import { userAuth } from '../middlewares/auth';
 
-const router = new Router({ prefix: '/api/cart' });
+const router = new Router();
 
-router.get('/', auth, cartController.getCart);
-router.post('/items', auth, cartController.addItem);
-router.put('/items/:id', auth, cartController.updateQuantity);
-router.delete('/items/:id', auth, cartController.remove);
-router.put('/items/:id/select', auth, cartController.toggleSelect);
-router.put('/select-all', auth, cartController.selectAll);
-router.delete('/clear-selected', auth, cartController.clearSelected);
+router.get('/', userAuth, cartController.getCart);
+router.post('/items', userAuth, cartController.addItem);
+router.put('/items/:id', userAuth, cartController.updateQuantity);
+router.delete('/items/:id', userAuth, cartController.remove);
+router.put('/items/:id/select', userAuth, cartController.toggleSelect);
+router.put('/select-all', userAuth, cartController.selectAll);
+router.delete('/clear-selected', userAuth, cartController.clearSelected);
 
 export default router;

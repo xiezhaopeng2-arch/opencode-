@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../utils/prisma';
 import { generateCouponCode } from '../utils/couponUtils';
-
-const prisma = new PrismaClient();
 
 /**
  * 新人券发放服务

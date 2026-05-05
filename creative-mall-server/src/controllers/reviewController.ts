@@ -4,6 +4,23 @@ import { success, fail } from '../utils/response';
 import path from 'path';
 import fs from 'fs';
 
+interface ReviewQuery {
+  page?: number;
+  pageSize?: number;
+  sortBy?: 'newest' | 'rating' | 'oldest';
+  hasImage?: string;
+  rating?: number;
+}
+
+interface ReviewImageFile {
+  file?: {
+    filepath: string;
+    originalFilename?: string;
+    mimetype?: string;
+    size: number;
+  };
+}
+
 export const reviewController = {
   /**
    * POST /api/reviews
@@ -52,7 +69,7 @@ export const reviewController = {
         images: images || [],
       });
 
-      success(ctx, review, 201);
+      success(ctx, review, '评论提交成功');
     } catch (error) {
       const message = error instanceof Error ? error.message : '提交评论失败';
       fail(ctx, message, 500);
@@ -65,13 +82,8 @@ export const reviewController = {
    */
   async getProductReviews(ctx: Context) {
     const productId = parseInt(ctx.params.productId);
-    const { page = 1, pageSize = 10, sortBy = 'newest', hasImage, rating } = ctx.query as {
-      page?: number;
-      pageSize?: number;
-      sortBy?: 'newest' | 'rating' | 'oldest';
-      hasImage?: boolean;
-      rating?: number;
-    };
+    const query = ctx.query as ReviewQuery;
+    const { page = 1, pageSize = 10, sortBy = 'newest', hasImage, rating } = query;
 
     if (!productId) {
       return fail(ctx, '缺少商品ID', 400);
@@ -214,7 +226,7 @@ export const reviewController = {
     const user = ctx.state.user;
     
     try {
-      const files = (ctx.request as any).files;
+      const files = (ctx.request as unknown as { files: ReviewImageFile }).files;
       const file = files?.file;
       
       if (!file) {

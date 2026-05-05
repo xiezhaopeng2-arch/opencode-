@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect x="60" y="60" width="80" height="60" rx="6" fill="#f0f0f0" stroke="#ccc" stroke-width="2"/>
+  <circle cx="100" cy="90" r="15" fill="#ddd"/>
+  <path d="M95 90 L100 85 L105 90 L100 95 Z" fill="#999"/>
+  <text x="100" y="150" text-anchor="middle" fill="#999" font-size="14">暂无地址</text>
+</svg>

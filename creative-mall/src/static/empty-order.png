@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect x="50" y="50" width="100" height="80" rx="8" fill="#f0f0f0" stroke="#ccc" stroke-width="2"/>
+  <line x1="70" y1="75" x2="130" y2="75" stroke="#ddd" stroke-width="2"/>
+  <line x1="70" y1="90" x2="110" y2="90" stroke="#ddd" stroke-width="2"/>
+  <line x1="70" y1="105" x2="120" y2="105" stroke="#ddd" stroke-width="2"/>
+  <text x="100" y="160" text-anchor="middle" fill="#999" font-size="14">暂无订单</text>
+</svg>

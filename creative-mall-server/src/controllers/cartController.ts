@@ -5,6 +5,10 @@ import { cartService } from '../services/cartService';
 export const cartController = {
   async getCart(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       const data = await cartService.getCart(userId);
       success(ctx, data);
@@ -15,6 +19,10 @@ export const cartController = {
 
   async addItem(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       const { productId, skuId, quantity } = ctx.request.body as any;
       await cartService.addToCart(userId, productId, skuId, quantity);
@@ -27,6 +35,10 @@ export const cartController = {
 
   async updateQuantity(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       const id = parseInt(ctx.params.id);
       const { quantity } = ctx.request.body as any;
@@ -40,6 +52,10 @@ export const cartController = {
 
   async remove(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       const id = parseInt(ctx.params.id);
       await cartService.remove(id, userId);
@@ -52,6 +68,10 @@ export const cartController = {
 
   async toggleSelect(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       const id = parseInt(ctx.params.id);
       const { selected } = ctx.request.body as any;
@@ -65,6 +85,10 @@ export const cartController = {
 
   async selectAll(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       const { selected } = ctx.request.body as any;
       await cartService.selectAll(userId, selected);
@@ -77,6 +101,10 @@ export const cartController = {
 
   async clearSelected(ctx: Context) {
     try {
+      if (!ctx.state.user) {
+        fail(ctx, '用户未登录', 401);
+        return;
+      }
       const userId = ctx.state.user.userId;
       await cartService.clearSelected(userId);
       const data = await cartService.getCart(userId);

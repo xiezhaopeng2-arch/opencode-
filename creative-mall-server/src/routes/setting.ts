@@ -1,11 +1,11 @@
 import Router from 'koa-router';
 import { settingController } from '../controllers/settingController';
-import { auth } from '../middlewares/auth';
+import { adminAuth } from '../middlewares/auth';
 
 const router = new Router();
 
-// 所有设置路由都需要鉴权
-router.use(auth);
+// 所有设置路由都需要管理员鉴权
+router.use(adminAuth);
 
 // GET /api/settings/all - 获取所有设置
 router.get('/all', settingController.getAll);

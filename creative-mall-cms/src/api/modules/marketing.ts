@@ -30,12 +30,12 @@ export interface CouponParams {
 
 // 获取优惠券列表
 export const getCouponList = (params: CouponParams) => {
-  return request.get<{ list: Coupon[]; pagination: any }>('/coupons/admin/coupons', { params })
+  return request.get<{ list: Coupon[]; pagination: any }>('/api/coupons/admin/coupons', { params })
 }
 
 // 创建优惠券
 export const createCoupon = (data: Partial<Coupon>) => {
-  return request.post<Coupon>('/coupons/admin/coupons', data)
+  return request.post<Coupon>('/api/coupons/admin/coupons', data)
 }
 
 // 更新优惠券
@@ -84,8 +84,8 @@ export const getUserPointsBalance = (userId: number) => {
 export interface CouponTemplate {
   id: number
   name: string
-  type: string
-  value: number
+  type: string          // fixed | percentage (兼容 discountType)
+  value: number       // (兼容 discountValue)
   minAmount: number
   totalCount: number
   usedCount: number
@@ -293,4 +293,56 @@ export const getUserProfileAnalytics = () => {
 // 导出营销数据
 export const exportMarketingData = (params: { type: string; startDate?: string; endDate?: string }) => {
   return request.get<any>('/marketing/analytics/export', { params })
+}
+
+// ==================== 新用户优惠券 ====================
+
+export interface NewUserCoupon {
+  id: number
+  userId: number
+  userNickname?: string
+  templateId: number
+  templateName: string
+  status: string
+  receivedAt: string
+  usedAt: string | null
+  orderId: number | null
+}
+
+// 获取新用户优惠券列表
+export const getNewUserCouponList = (params?: { page?: number; pageSize?: number; status?: string }) => {
+  return request.get<{ list: NewUserCoupon[]; pagination: any }>('/marketing/new-user-coupons', { params })
+}
+
+// 发放新用户优惠券
+export const issueNewUserCoupons = (data: { templateId: number; userIds?: number[]; count?: number }) => {
+  return request.post<any>('/marketing/new-user-coupons/issue', data)
+}
+
+// ==================== 优惠券限制配置 ====================
+
+export interface CouponLimitConfig {
+  id: number
+  name: string
+  type: string
+  limit: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const getCouponLimitConfigList = () => {
+  return request.get<{ list: CouponLimitConfig[] }>('/marketing/coupon-limits')
+}
+
+export const createCouponLimitConfig = (data: Partial<CouponLimitConfig>) => {
+  return request.post<CouponLimitConfig>('/marketing/coupon-limits', data)
+}
+
+export const updateCouponLimitConfig = (id: number, data: Partial<CouponLimitConfig>) => {
+  return request.put<CouponLimitConfig>(`/marketing/coupon-limits/${id}`, data)
+}
+
+export const deleteCouponLimitConfig = (id: number) => {
+  return request.delete<void>(`/marketing/coupon-limits/${id}`)
 }

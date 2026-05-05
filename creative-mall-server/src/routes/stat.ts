@@ -1,11 +1,11 @@
 import Router from 'koa-router';
 import { statController } from '../controllers/statController';
-import { auth } from '../middlewares/auth';
+import { adminAuth } from '../middlewares/auth';
 
 const router = new Router();
 
-// 所有统计路由都需要鉴权
-router.use(auth);
+// 所有统计路由都需要管理员鉴权
+router.use(adminAuth);
 
 // GET /api/stats/dashboard - 获取Dashboard概览数据
 router.get('/dashboard', statController.getDashboardOverview);

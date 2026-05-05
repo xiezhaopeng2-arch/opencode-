@@ -2,13 +2,24 @@ import { Context } from 'koa';
 import { payService } from '../services/payService';
 import { paymentService } from '../services/paymentService';
 
+interface CreatePaymentBody {
+  orderId: number;
+}
+
+interface RefundBody {
+  orderId: number;
+  refundAmount: number;
+  reason: string;
+}
+
 export const payController = {
   /**
    * 创建支付订单
    */
   async create(ctx: Context) {
     try {
-      const { orderId } = ctx.request.body;
+      const body = ctx.request.body as CreatePaymentBody;
+      const { orderId } = body;
       
       if (!orderId) {
         ctx.status = 400;
@@ -103,7 +114,8 @@ export const payController = {
    */
   async refund(ctx: Context) {
     try {
-      const { orderId, refundAmount, reason } = ctx.request.body;
+      const body = ctx.request.body as RefundBody;
+      const { orderId, refundAmount, reason } = body;
       
       if (!orderId || !refundAmount || !reason) {
         ctx.status = 400;

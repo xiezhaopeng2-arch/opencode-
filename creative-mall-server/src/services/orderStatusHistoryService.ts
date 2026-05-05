@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../utils/prisma';
 import { OrderStatus, OrderStatusEvent } from './stateMachine/orderStatusEnums';
-
-const prisma = new PrismaClient();
 
 export interface StatusHistoryQuery {
   orderId?: number;

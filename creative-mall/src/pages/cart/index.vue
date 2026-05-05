@@ -1,254 +1,294 @@
 <template>
   <view class="cart-page">
-    <!-- 购物车列表 -->
-    <scroll-view class="cart-list" scroll-y v-if="cartItems.length > 0">
-      <CartItem
-        v-for="item in cartItems"
-        :key="item.id"
-        :item="item"
-        :selected="item.selected"
-        @select="onSelectItem"
-        @increase="onIncrease"
-        @decrease="onDecrease"
-      />
-    </scroll-view>
-    
-    <!-- 空状态 -->
-    <view class="empty-cart" v-else>
-      <image src="/static/empty-cart.png" mode="aspectFit" />
-      <text>购物车空空如也</text>
-      <view class="go-shopping" @click="onGoShopping">去逛逛</view>
+    <!-- 顶部导航 -->
+    <view class="cart-header">
+      <text class="title">购物车</text>
+      <text v-if="!isEditMode" class="edit-btn" @click="toggleEditMode">编辑</text>
+      <text v-else class="edit-btn" @click="toggleEditMode">完成</text>
     </view>
-    
-    <!-- 底部结算栏 -->
-    <view class="bottom-bar safe-area-bottom" v-if="cartItems.length > 0">
-      <view class="select-all" @click="onSelectAll">
-        <checkbox :checked="isAllSelected" />
-        <text>全选</text>
+
+    <!-- 购物车内容 -->
+    <view class="cart-content">
+      <!-- 加载中 -->
+      <view v-if="cartStore.loading && !cartStore.initialized" class="loading-state">
+        <text>加载中...</text>
       </view>
-      <view class="total-info">
-        <text class="total-label">合计:</text>
-        <text class="total-price">¥{{ totalPrice }}</text>
+
+      <!-- 空状态 -->
+      <view v-else-if="cartStore.isEmpty" class="empty-state">
+        <image class="empty-img" src="@/static/empty-cart.png" mode="aspectFit" />
+        <text class="empty-title">购物车是空的</text>
+        <text class="empty-desc">快去挑选心仪的商品吧</text>
+        <view class="empty-action" @click="goShopping">
+          <text class="action-text">去逛逛</text>
+        </view>
       </view>
-      <view class="checkout-btn" :class="{ disabled: selectedCount === 0 }" @click="onCheckout">
-        结算({{ selectedCount }})
+
+      <!-- 购物车列表 -->
+      <view v-else class="cart-list">
+        <CartItem
+          v-for="item in cartStore.items"
+          :key="item.id"
+          :item="item"
+          :edit-mode="isEditMode"
+          @select-change="onItemSelectChange"
+          @quantity-change="onQuantityChange"
+          @delete="onDeleteItem"
+        />
+      </view>
+
+      <!-- 底部栏 -->
+      <view v-if="!cartStore.isEmpty" class="cart-footer safe-area-bottom">
+        <view class="footer-left" @click="onToggleSelectAll">
+          <view class="checkbox" :class="{ checked: cartStore.isAllSelected }"></view>
+          <text class="select-all-text">全选</text>
+        </view>
+        <view class="footer-right">
+          <view v-if="!isEditMode" class="total-info">
+            <text class="total-label">合计:</text>
+            <text class="total-price">¥{{ cartStore.totalPrice }}</text>
+          </view>
+          <view
+            class="checkout-btn"
+            :class="{ disabled: cartStore.selectedCount === 0 }"
+            @click="onCheckout"
+          >
+            {{ isEditMode ? '删除' : '结算' }} ({{ cartStore.selectedCount }})
+          </view>
+        </view>
       </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import CartItem from '@/components/CartItem.vue'
-import { getCart, addCart, updateCartQuantity, removeCartItem, toggleCartSelect, selectAllCart, clearSelectedCart } from '@/api/cart'
 import { useCartStore } from '@/stores/cart'
-import { storeToRefs } from 'pinia'
+import { useUserStore } from '@/stores/user'
 
 const cartStore = useCartStore()
-const { items, totalPrice, selectedCount, isAllSelected } = storeToRefs(cartStore)
-const loading = ref(false)
-const editMode = ref(false)
+const userStore = useUserStore()
+const isEditMode = ref(false)
 
-// 加载购物车
-const loadCart = async () => {
-  loading.value = true
-  try {
-    const res = await getCart()
-    // 更新本地 store
-    cartStore.items = res.items.map((item: any) => ({
-      id: item.id,
-      productId: item.productId,
-      skuId: item.skuId,
-      name: item.productName,
-      image: item.image,
-      price: parseFloat(item.price),
-      quantity: item.quantity,
-      skuName: item.skuName,
-      selected: item.selected,
-      stock: item.stock
-    }))
-  } catch (e: any) {
-    // 如果未登录，使用本地数据
-    cartStore.init()
-  } finally {
-    loading.value = false
-  }
-}
-
-// 选择商品
-const onSelectItem = async (id: number) => {
-  const item = items.value.find(i => i.id === id)
-  if (item) {
-    try {
-      await toggleCartSelect(id, !item.selected)
-      item.selected = !item.selected
-    } catch {
-      item.selected = !item.selected // 乐观更新
-    }
-  }
-}
-
-// 全选
-const onSelectAll = async () => {
-  const newSelected = !isAllSelected.value
-  try {
-    await selectAllCart(newSelected)
-    items.value.forEach(i => i.selected = newSelected)
-  } catch {
-    items.value.forEach(i => i.selected = !newSelected)
-  }
-}
-
-// 增加数量
-const onIncrease = async (id: number) => {
-  const item = items.value.find(i => i.id === id)
-  if (item) {
-    try {
-      await updateCartQuantity(id, item.quantity + 1)
-      item.quantity++
-    } catch {
-      uni.showToast({ title: '修改失败', icon: 'none' })
-    }
-  }
-}
-
-// 减少数量
-const onDecrease = async (id: number) => {
-  const item = items.value.find(i => i.id === id)
-  if (item && item.quantity > 1) {
-    try {
-      await updateCartQuantity(id, item.quantity - 1)
-      item.quantity--
-    } catch {
-      uni.showToast({ title: '修改失败', icon: 'none' })
-    }
-  }
-}
-
-// 删除商品
-const onRemove = async (id: number) => {
-  try {
-    await removeCartItem(id)
-    const index = items.value.findIndex(i => i.id === id)
-    if (index > -1) items.value.splice(index, 1)
-  } catch {
-    uni.showToast({ title: '删除失败', icon: 'none' })
-  }
-}
-
-// 编辑模式
-const onEdit = () => {
-  editMode.value = !editMode.value
-}
-
-// 结算
-const onCheckout = () => {
-  if (selectedCount.value === 0) {
-    uni.showToast({ title: '请选择商品', icon: 'none' })
-    return
-  }
-  uni.navigateTo({ url: '/pages/order/confirm' })
-}
-
-// 去购物
-const onGoShopping = () => {
+const goShopping = () => {
   uni.switchTab({ url: '/pages/index/index' })
 }
 
+const toggleEditMode = () => {
+  isEditMode.value = !isEditMode.value
+}
+
+const onToggleSelectAll = () => {
+  cartStore.toggleSelectAll()
+}
+
+const onItemSelectChange = (item: any) => {
+  cartStore.toggleSelect(item.id)
+}
+
+const onQuantityChange = (item: any, quantity: number) => {
+  cartStore.updateQuantity(item.id, quantity)
+}
+
+const onDeleteItem = (item: any) => {
+  if (isEditMode.value) {
+    cartStore.removeItem(item.id)
+  }
+}
+
+const onCheckout = async () => {
+  if (isEditMode.value) {
+    if (cartStore.selectedCount > 0) {
+      await cartStore.removeSelected()
+      uni.showToast({ title: '删除成功', icon: 'success' })
+    }
+  } else {
+    if (cartStore.selectedCount > 0) {
+      uni.navigateTo({ url: '/pages/order/confirm' })
+    } else {
+      uni.showToast({ title: '请选择商品', icon: 'none' })
+    }
+  }
+}
+
 onMounted(() => {
-  loadCart()
+  // 检查登录状态
+  if (!userStore.isLoggedIn) {
+    uni.showToast({ title: '请先登录', icon: 'none' })
+    setTimeout(() => {
+      uni.navigateTo({ url: '/pages/user/login' })
+    }, 1500)
+    return
+  }
+  
+  // 获取购物车数据
+  cartStore.fetchCart()
+})
+
+onShow(() => {
+  // 当页面显示时，如果用户已登录且购物车未初始化，则获取数据
+  if (userStore.isLoggedIn && !cartStore.initialized) {
+    cartStore.fetchCart()
+  }
 })
 </script>
 
 <style lang="scss" scoped>
+@import '@/styles/design-tokens.scss';
+
 .cart-page {
   min-height: 100vh;
-  background-color: $bg-color;
+  background-color: $color-bg-page;
+  display: flex;
+  flex-direction: column;
+}
+
+.cart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-md;
+  background-color: $color-bg-card;
+  flex-shrink: 0;
+
+  .title {
+    font-size: $font-size-lg;
+    font-weight: $font-weight-bold;
+    color: $color-text-primary;
+  }
+
+  .edit-btn {
+    font-size: $font-size-sm;
+    color: $color-primary;
+  }
+}
+
+.cart-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.loading-state {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: $color-text-secondary;
+}
+
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   padding-bottom: 120rpx;
-  
-  .cart-list {
-    height: calc(100vh - 120rpx);
+
+  .empty-img {
+    width: 240rpx;
+    height: 240rpx;
+    margin-bottom: $spacing-lg;
   }
-  
-  .empty-cart {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding-top: 200rpx;
-    
-    image {
-      width: 300rpx;
-      height: 300rpx;
-      margin-bottom: $spacing-base;
-    }
-    
-    text {
-      font-size: $font-size-base;
-      color: $text-light;
-      margin-bottom: $spacing-lg;
-    }
-    
-    .go-shopping {
-      background-color: $primary-color;
-      color: $text-white;
-      padding: $spacing-sm $spacing-xl;
-      border-radius: $radius-round;
+
+  .empty-title {
+    font-size: $font-size-lg;
+    color: $color-text-primary;
+    margin-bottom: $spacing-sm;
+  }
+
+  .empty-desc {
+    font-size: $font-size-sm;
+    color: $color-text-secondary;
+    margin-bottom: $spacing-xl;
+  }
+
+  .empty-action {
+    padding: $spacing-sm $spacing-xl;
+    background-color: $color-primary;
+    border-radius: $radius-full;
+
+    .action-text {
+      color: #fff;
       font-size: $font-size-base;
     }
   }
-  
-  .bottom-bar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    background-color: $bg-white;
-    padding: $spacing-sm $spacing-base;
-    box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
-    
-    .select-all {
-      display: flex;
-      align-items: center;
-      
-      text {
-        margin-left: $spacing-xs;
-        font-size: $font-size-base;
-        color: $text-color;
-      }
+}
+
+.cart-list {
+  flex: 1;
+  padding: $spacing-md;
+  padding-bottom: 220rpx; /* 底部栏 + tab栏的空间 */
+}
+
+.cart-footer {
+  position: fixed;
+  bottom: 100rpx; /* tab栏高度 */
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-md;
+  background-color: $color-bg-card;
+  border-top: 1rpx solid $color-border-light;
+  box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+
+  .checkbox {
+    width: 40rpx;
+    height: 40rpx;
+    border: 2rpx solid $color-border;
+    border-radius: 50%;
+    margin-right: $spacing-sm;
+
+    &.checked {
+      background-color: $color-primary;
+      border-color: $color-primary;
     }
-    
-    .total-info {
-      flex: 1;
-      text-align: right;
-      margin-right: $spacing-base;
-      
-      .total-label {
-        font-size: $font-size-base;
-        color: $text-color;
-      }
-      
-      .total-price {
-        font-size: $font-size-xl;
-        color: $price-color;
-        font-weight: bold;
-        margin-left: $spacing-xs;
-      }
-    }
-    
-    .checkout-btn {
-      background-color: $primary-color;
-      color: $text-white;
-      padding: $spacing-sm $spacing-lg;
-      border-radius: $radius-round;
-      font-size: $font-size-base;
-      
-      &.disabled {
-        opacity: 0.5;
-      }
-    }
+  }
+
+  .select-all-text {
+    font-size: $font-size-sm;
+    color: $color-text-primary;
+  }
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+}
+
+.total-info {
+  margin-right: $spacing-md;
+
+  .total-label {
+    font-size: $font-size-sm;
+    color: $color-text-secondary;
+  }
+
+  .total-price {
+    font-size: $font-size-xl;
+    font-weight: $font-weight-bold;
+    color: $color-price;
+  }
+}
+
+.checkout-btn {
+  padding: $spacing-sm $spacing-lg;
+  background-color: $color-primary;
+  color: #fff;
+  border-radius: $radius-full;
+  font-size: $font-size-base;
+
+  &.disabled {
+    background-color: $color-text-disabled;
   }
 }
 </style>

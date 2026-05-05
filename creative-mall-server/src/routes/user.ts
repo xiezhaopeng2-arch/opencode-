@@ -1,11 +1,11 @@
 import Router from 'koa-router';
 import { userController } from '../controllers/userController';
-import { auth } from '../middlewares/auth';
+import { userAuth } from '../middlewares/auth';
 
 const router = new Router();
 
-// 所有用户路由都需要鉴权
-router.use(auth);
+// 所有用户路由都需要用户鉴权
+router.use(userAuth);
 
 // GET /api/user/profile - 获取用户信息
 router.get('/profile', userController.getProfile);

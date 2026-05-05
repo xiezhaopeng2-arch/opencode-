@@ -1,7 +1,7 @@
 import { Context } from 'koa';
 import { pointService, PointsRecordQuery } from '../services/pointService';
 import { success, fail } from '../utils/response';
-import { AuthPayload } from '../middlewares/auth';
+import { UserPayload } from '../middlewares/auth';
 
 export const pointController = {
   /**
@@ -9,7 +9,7 @@ export const pointController = {
    * 获取用户积分余额
    */
   async getBalance(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
 
     try {
       const balance = await pointService.getBalance(user.userId);
@@ -25,7 +25,7 @@ export const pointController = {
    * 获取积分流水（分页）
    */
   async getRecords(ctx: Context) {
-    const user = ctx.state.user as AuthPayload;
+    const user = ctx.state.user as UserPayload;
     const { page, pageSize, changeType } = ctx.query as {
       page?: string;
       pageSize?: string;

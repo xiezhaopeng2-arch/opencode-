@@ -51,46 +51,8 @@
                <text class="iconfont icon-check"></text>
              </view>
            </view>
-         </view>
-      
-      <!-- 搜索和过滤 -->
-      <view class="search-bar">
-        <input 
-          type="text" 
-          placeholder="搜索优惠券" 
-          v-model="searchKeyword"
-          @input="onSearch"
-        />
-      </view>
-      
-      <!-- 优惠券列表 -->
-      <view class="coupon-list">
-        <view 
-          v-for="coupon in filteredCoupons" 
-          :key="coupon.id"
-          class="coupon-item"
-          :class="{ selected: selectedCouponId === coupon.id }"
-          @click="selectCoupon(coupon)"
-        >
-          <view class="coupon-info">
-            <view class="coupon-name">{{ coupon.name }}</view>
-            <view class="coupon-detail">
-              <text v-if="coupon.discountType === 'fixed'">-¥{{ coupon.discountValue }}</text>
-              <text v-else>-{{ coupon.discountValue }}%</text>
-              <text class="condition">满¥{{ coupon.minAmount }}可用</text>
-            </view>
           </view>
-          <view class="coupon-validity">
-            <text class="validity-text">
-              {{ formatDate(coupon.startTime) }} 至 {{ formatDate(coupon.endTime) }}
-            </text>
-          </view>
-          <view v-if="selectedCouponId === coupon.id" class="selected-check">
-            <text class="iconfont icon-check"></text>
-          </view>
-        </view>
-      </view>
-      
+       
        <!-- 底部按钮 -->
        <view class="footer">
          <view class="btn-cancel" @click="onClose">取消</view>
@@ -102,21 +64,31 @@
            <view v-if="loading">处理中...</view>
            <view v-else>确定</view>
          </view>
-       </view>
-    </view>
-  </view>
-</template>
+        </view>
+        </view>
+     </view>
+   </view>
+ </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-
-const props = defineProps<{
-  userId: number
-}>
+import { ref, onMounted } from 'vue'
+import request from '@/utils/request'
 
 const emits = defineEmits(['close', 'confirm'])
 
-const userId = ref(props.userId)
+// 优惠券接口（与后端返回数据对应）
+interface CouponData {
+  id: number
+  couponId: number
+  code: string
+  name: string
+  discountType: 'fixed' | 'percentage'
+  discountValue: number
+  minAmount: number
+  startTime: string
+  endTime: string
+  acquiredTime: string
+}
 
 // 状态
 const coupons = ref<any[]>([])
@@ -174,41 +146,22 @@ const selectCoupon = (coupon: any) => {
 
 // 获取用户可用优惠券
 const fetchUserCoupons = async () => {
-  if (!userId.value) return
-  
   loading.value = true
   try {
-    // 调用API获取用户可用优惠券
-    const response = await fetch(`/api/coupons/user/${userId.value}/available`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    })
-    
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
-    }
-    
-    const data = await response.json()
-    if (data.success) {
-      coupons.value = data.data || []
-    } else {
-      uni.showToast({ title: data.message || '获取优惠券失败', icon: 'none' })
-    }
-  } catch (error) {
-    console.error('获取用户优惠券失败:', error)
-    uni.showToast({ title: '网络错误，请稍后重试', icon: 'none' })
+    // 后端返回数组格式: { code: 0, data: [...] }
+    const res = await request.get<CouponData[]>('/api/marketing/user-coupons/user/available')
+    coupons.value = res || []
+  } catch (e: any) {
+    console.error('获取用户优惠券失败:', e)
+    uni.showToast({ title: e.message || '网络错误', icon: 'none' })
   } finally {
     loading.value = false
   }
 }
 
-// 初始化
-watch(() => userId.value, () => {
-  if (userId.value) {
-    fetchUserCoupons()
-  }
+// 初始化 - 直接获取，因为 auth 中间件会从 token 获取 userId
+onMounted(() => {
+  fetchUserCoupons()
 })
 </script>
 
@@ -240,9 +193,8 @@ watch(() => userId.value, () => {
      border-top-right-radius: 20rpx;
      max-height: 80vh;
      overflow: hidden;
-   }
     
-    .header {
+     .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -332,10 +284,10 @@ watch(() => userId.value, () => {
         &:hover {
           background: #fafafa;
         }
-      }
-    }
+       }
+     }
     
-    .footer {
+     .footer {
       display: flex;
       padding: 20rpx;
       border-top: 1px solid #eee;

@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../utils/prisma';
 
 // 积分单笔订单上限
 const MAX_POINTS_PER_ORDER = 1000;

@@ -1,8 +1,6 @@
 import { Context } from 'koa';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../utils/prisma';
 import { success, fail } from '../../utils/response';
-
-const prisma = new PrismaClient();
 
 // 获取积分规则列表
 export const getPointsRuleList = async (ctx: Context) => {

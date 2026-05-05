@@ -96,6 +96,13 @@ public
 tmp/
 temp/
 
+# Prisma
+creative-mall-server/prisma/migrations/
+
+# Deploy certs (keep directory, ignore contents except .gitkeep)
+deploy/certs/*
+!deploy/certs/.gitkeep
+
 # Package lock files (optional - uncomment if you want to ignore)
 # package-lock.json
 # yarn.lock

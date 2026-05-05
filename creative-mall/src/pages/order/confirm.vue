@@ -11,8 +11,11 @@
           {{ selectedAddress.province }}{{ selectedAddress.city }}{{ selectedAddress.district }}{{ selectedAddress.address }}
         </view>
       </view>
-      <view class="no-address" v-else>
+      <view class="no-address" v-else-if="!addressLoading">
         <text>请添加收货地址</text>
+      </view>
+      <view class="loading-address" v-else>
+        <text>加载中...</text>
       </view>
       <text class="arrow">></text>
     </view>
@@ -27,18 +30,6 @@
       />
     </view>
     
-    <!-- 优惠券信息 -->
-    <view class="coupon-section" v-if="couponId">
-      <view class="coupon-row">
-        <text>优惠券</text>
-        <text class="coupon-code">#{{ couponCode }}</text>
-      </view>
-      <view class="coupon-row">
-        <text>优惠金额</text>
-        <text class="coupon-amount">-¥{{ discountAmount }}</text>
-      </view>
-    </view>
-    
     <!-- 价格明细 -->
     <view class="price-section">
       <view class="price-row">
@@ -48,10 +39,6 @@
       <view class="price-row">
         <text>运费</text>
         <text>¥{{ freightAmount }}</text>
-      </view>
-      <view class="price-row" v-if="couponId">
-        <text>优惠券优惠</text>
-        <text class="discount">-¥{{ couponDiscountAmount }}</text>
       </view>
       <view class="price-row total">
         <text>实付金额</text>
@@ -71,299 +58,108 @@
         <text class="label">合计:</text>
         <text class="amount">¥{{ payAmount }}</text>
       </view>
-      <view class="submit-btn" @click="onSubmit">提交订单</view>
+      <view class="submit-btn" :class="{ disabled: loading }" @click="onSubmit">
+        <text>{{ loading ? '提交中...' : '提交订单' }}</text>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import CartItem from '@/components/CartItem.vue'
 import { createOrder, getAddresses } from '@/api/order'
+import { useCartStore, type CartItem as CartItemType } from '@/stores/cart'
+
+const cartStore = useCartStore()
 
 const selectedAddress = ref<any>(null)
-const orderItems = ref<any[]>([])
+const addresses = ref<any[]>([])
+const orderItems = ref<CartItemType[]>([])
 const remark = ref('')
-const totalAmount = ref('0.00')
-const freightAmount = ref('0.00')
-const discountAmount = ref(0) // 从购物车或其他地方获取的优惠金额
-const payAmount = ref('0.00')
 const loading = ref(false)
+const addressLoading = ref(false)
+const hasAddress = ref(true)
 
-// 优惠券相关
-const couponId = ref<number | null>(null)
-const couponCode = ref<string>('')
-const couponDiscountAmount = ref(0) // 优惠券的优惠金额
+const totalAmount = computed(() => {
+  return orderItems.value.reduce((sum, item) => sum + parseFloat(item.price) * item.quantity, 0).toFixed(2)
+})
 
-// 加载地址
+const freightAmount = computed(() => {
+  const total = parseFloat(totalAmount.value)
+  return total >= 99 ? '0.00' : '10.00'
+})
+
+const payAmount = computed(() => {
+  const total = parseFloat(totalAmount.value) + parseFloat(freightAmount.value)
+  return total.toFixed(2)
+})
+
+const loadData = async () => {
+  if (!cartStore.initialized) {
+    await cartStore.fetchCart()
+  }
+  
+  orderItems.value = cartStore.selectedItems
+  
+  if (orderItems.value.length === 0) {
+    uni.showToast({ title: '请先选择商品', icon: 'none' })
+    setTimeout(() => {
+      uni.navigateBack()
+    }, 1500)
+    return
+  }
+  
+  await loadAddress()
+}
+
 const loadAddress = async () => {
+  addressLoading.value = true
   try {
-    const addresses = await getAddresses()
-    selectedAddress.value = addresses.find((a: any) => a.isDefault) || addresses[0]
+    const addressList = await getAddresses()
+    addresses.value = addressList || []
+    
+    if (!addressList || addressList.length === 0) {
+      hasAddress.value = false
+      uni.showModal({
+        title: '提示',
+        content: '您还没有收货地址，请先添加',
+        showCancel: true,
+        cancelText: '返回',
+        confirmText: '去添加',
+        success: (res) => {
+          if (res.confirm) {
+            uni.navigateTo({ url: '/pages/user/address?selectable=true' })
+          } else {
+            uni.navigateBack()
+          }
+        }
+      })
+      return
+    }
+    hasAddress.value = true
+    selectedAddress.value = addressList.find((a: any) => a.isDefault) || addressList[0]
   } catch (e: any) {
-    // 使用默认地址或空
+    console.error('加载地址失败:', e)
+    hasAddress.value = false
+  } finally {
+    addressLoading.value = false
   }
 }
 
-// 选择地址
 const onSelectAddress = () => {
-  uni.showToast({ title: '地址选择开发中', icon: 'none' })
+  uni.navigateTo({ url: '/pages/user/address?selectable=true' })
 }
 
-// 计算价格
-const calculatePrice = () => {
-  let total = 0
-  orderItems.value.forEach(item => {
-    total += parseFloat(item.price) * item.quantity
-  })
-  totalAmount.value = total.toFixed(2)
-  freightAmount.value = total >= 99 ? '0.00' : '10.00'
-  
-  // 计算最终金额 = 商品金额 + 运费 - 优惠券优惠
-  const finalTotal = total + (total >= 99 ? 0 : 10) - couponDiscountAmount.value
-  payAmount.value = finalTotal.toFixed(2)
-}
-
-// 提交订单
 const onSubmit = async () => {
   if (!selectedAddress.value) {
     uni.showToast({ title: '请选择收货地址', icon: 'none' })
     return
   }
   
-  loading.value = true
-  try {
-    const res = await createOrder({
-      addressId: selectedAddress.value.id,
-      items: orderItems.value.map(item => ({
-        productId: item.productId,
-        skuId: item.skuId,
-        quantity: item.quantity
-      })),
-      remark: remark.value,
-      // 添加优惠券信息
-      couponId: couponId.value,
-      couponDiscountAmount: couponDiscountAmount.value
-    })
-    // 跳转支付
-    uni.redirectTo({ url: `/pages/order/payment?orderId=${res.orderId}&orderNo=${res.orderNo}&payAmount=${res.payAmount}` })
-  } catch (e: any) {
-    uni.showToast({ title: e.message || '创建订单失败', icon: 'none' })
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  // 获取从商品详情页或购物车传递的参数
-  const pages = getCurrentPages()
-  const current = pages[pages.length - 1]
-  const options = (current as any).options || {}
-  
-  // 获取商品ID
-  const productId = parseInt(options.productId || options.id || '0')
-  
-  // 优惠券信息
-  if (options.couponId) {
-    couponId.value = parseInt(options.couponId)
-  }
-  if (options.couponCode) {
-    couponCode.value = options.couponCode
-  }
-  if (options.discountAmount) {
-    couponDiscountAmount.value = parseFloat(options.discountAmount)
-  }
-  
-  // TODO: 从全局状态或参数获取商品
-  // 目前使用空数组，预售占位
-  // 这里应该根据productId获取具体的商品信息
-  // 为了演示，我们使用模拟数据
-  orderItems.value = [
-    {
-      id: 1,
-      productId: productId,
-      name: '示例商品',
-      price: 100.00,
-      quantity: 1,
-      skuId: 1,
-      skuName: '标准版'
-    }
-  ]
-  
-  calculatePrice()
-  loadAddress()
-})
-</script>
-
-<style lang="scss" scoped>
-.confirm-order-page {
-  min-height: 100vh;
-  background: $bg-color;
-  padding-bottom: 120rpx;
-}
-
-.address-section {
-  display: flex;
-  align-items: center;
-  background: #fff;
-  padding: $spacing-base;
-  margin-bottom: $spacing-sm;
-  .address-info {
-    flex: 1;
-    .consignee {
-      display: flex;
-      gap: $spacing-base;
-      font-size: $font-size-lg;
-      font-weight: bold;
-    }
-    .address-detail {
-      font-size: $font-size-sm;
-      color: $text-light;
-      margin-top: $spacing-xs;
-    }
-  }
-  .no-address {
-    flex: 1;
-    color: $text-light;
-  }
-  .arrow { color: $text-light; }
-}
-
-.goods-section {
-  background: #fff;
-  padding: $spacing-base;
-  margin-bottom: $spacing-sm;
-}
-
-.coupon-section {
-  background: #fff;
-  padding: $spacing-base;
-  margin-bottom: $spacing-sm;
-  border-top: 1px solid #eee;
-  border-bottom: 1px solid #eee;
-  .coupon-row {
-    display: flex;
-    justify-content: space-between;
-    padding: $spacing-xs 0;
-    font-size: $font-size-base;
-    .coupon-code {
-      color: $text-light;
-      font-size: $font-size-sm;
-    }
-    .coupon-amount {
-      color: $primary-color;
-    }
-  }
-}
-
-.price-section {
-  background: #fff;
-  padding: $spacing-base;
-  margin-bottom: $spacing-sm;
-  .price-row {
-    display: flex;
-    justify-content: space-between;
-    padding: $spacing-xs 0;
-    font-size: $font-size-base;
-    &.total {
-      border-top: 1rpx solid $border-color;
-      margin-top: $spacing-sm;
-      padding-top: $spacing-sm;
-      font-weight: bold;
-    }
-    .discount { color: $primary-color; }
-    .pay-amount { color: $primary-color; font-size: $font-size-xl; }
-  }
-}
-
-.remark-section {
-  display: flex;
-  align-items: center;
-  background: #fff;
-  padding: $spacing-base;
-  .label {
-    width: 160rpx;
-    font-size: $font-size-base;
-  }
-  input {
-    flex: 1;
-    font-size: $font-size-base;
-  }
-}
-
-.bottom-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  background: #fff;
-  padding: $spacing-sm $spacing-base;
-  box-shadow: 0 -2rpx 10rpx rgba(0,0,0,0.05);
-  .total-info {
-    flex: 1;
-    .amount {
-      color: $primary-color;
-      font-size: $font-size-xl;
-      font-weight: bold;
-      margin-left: $spacing-xs;
-    }
-  }
-  .submit-btn {
-    background: $primary-color;
-    color: #fff;
-    padding: $spacing-sm $spacing-xl;
-    border-radius: $radius-round;
-  }
-}
-</style>
-
-<script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import CartItem from '@/components/CartItem.vue'
-import { createOrder, getAddresses } from '@/api/order'
-
-const selectedAddress = ref<any>(null)
-const orderItems = ref<any[]>([])
-const remark = ref('')
-const totalAmount = ref('0.00')
-const freightAmount = ref('0.00')
-const discountAmount = ref(0)
-const payAmount = ref('0.00')
-const loading = ref(false)
-
-// 加载地址
-const loadAddress = async () => {
-  try {
-    const addresses = await getAddresses()
-    selectedAddress.value = addresses.find((a: any) => a.isDefault) || addresses[0]
-  } catch (e: any) {
-    // 使用默认地址或空
-  }
-}
-
-// 选择地址
-const onSelectAddress = () => {
-  uni.showToast({ title: '地址选择开发中', icon: 'none' })
-}
-
-  // 计算价格
-  const calculatePrice = () => {
-    let total = 0
-    orderItems.value.forEach(item => {
-      total += parseFloat(item.price) * item.quantity
-    })
-    totalAmount.value = total.toFixed(2)
-    freightAmount.value = total >= 99 ? '0.00' : '10.00'
-    const finalTotal = total + (total >= 99 ? 0 : 10) - couponDiscountAmount.value
-    payAmount.value = finalTotal.toFixed(2)
-  }
-
-// 提交订单
-const onSubmit = async () => {
-  if (!selectedAddress.value) {
-    uni.showToast({ title: '请选择收货地址', icon: 'none' })
+  if (orderItems.value.length === 0) {
+    uni.showToast({ title: '没有商品', icon: 'none' })
     return
   }
   
@@ -378,8 +174,16 @@ const onSubmit = async () => {
       })),
       remark: remark.value
     })
-    // 跳转支付
-    uni.redirectTo({ url: `/pages/order/payment?orderId=${res.orderId}&orderNo=${res.orderNo}&payAmount=${res.payAmount}` })
+    
+    // 清除已提交的购物车商品
+    await cartStore.removeSelected()
+    
+    uni.showToast({ title: '订单提交成功', icon: 'success' })
+    
+    // 跳转到订单列表页
+    setTimeout(() => {
+      uni.redirectTo({ url: '/pages/order/list' })
+    }, 1500)
   } catch (e: any) {
     uni.showToast({ title: e.message || '创建订单失败', icon: 'none' })
   } finally {
@@ -388,23 +192,33 @@ const onSubmit = async () => {
 }
 
 onMounted(() => {
-  // 获取从购物车传递的商品或直接购买的商品
-  const pages = getCurrentPages()
-  const current = pages[pages.length - 1]
-  const options = (current as any).options || {}
-  
-  // TODO: 从全局状态或参数获取商品
-  // 目前使用空数组，预售占位
-  orderItems.value = []
-  calculatePrice()
-  loadAddress()
+  loadData()
+})
+
+onShow(() => {
+  // 页面显示时刷新（从地址选择页返回时）
+  if (orderItems.value.length > 0) {
+    // 检查是否有选中的地址
+    const storedAddress = uni.getStorageSync('selected_address')
+    if (storedAddress) {
+      uni.removeStorageSync('selected_address')
+      // 使用选中的地址
+      selectedAddress.value = storedAddress
+      hasAddress.value = true
+    } else {
+      // 刷新地址列表
+      loadAddress()
+    }
+  }
 })
 </script>
 
 <style lang="scss" scoped>
+@import '@/styles/design-tokens.scss';
+
 .confirm-order-page {
   min-height: 100vh;
-  background: $bg-color;
+  background: $color-bg-page;
   padding-bottom: 120rpx;
 }
 
@@ -424,15 +238,19 @@ onMounted(() => {
     }
     .address-detail {
       font-size: $font-size-sm;
-      color: $text-light;
+      color: $color-text-secondary;
       margin-top: $spacing-xs;
     }
   }
   .no-address {
     flex: 1;
-    color: $text-light;
+    color: $color-text-secondary;
   }
-  .arrow { color: $text-light; }
+  .loading-address {
+    flex: 1;
+    color: $color-text-secondary;
+  }
+  .arrow { color: $color-text-secondary; }
 }
 
 .goods-section {
@@ -451,13 +269,12 @@ onMounted(() => {
     padding: $spacing-xs 0;
     font-size: $font-size-base;
     &.total {
-      border-top: 1rpx solid $border-color;
+      border-top: 1rpx solid $color-border-light;
       margin-top: $spacing-sm;
       padding-top: $spacing-sm;
       font-weight: bold;
     }
-    .discount { color: $primary-color; }
-    .pay-amount { color: $primary-color; font-size: $font-size-xl; }
+    .pay-amount { color: $color-primary; font-size: $font-size-xl; }
   }
 }
 
@@ -489,17 +306,21 @@ onMounted(() => {
   .total-info {
     flex: 1;
     .amount {
-      color: $primary-color;
+      color: $color-primary;
       font-size: $font-size-xl;
       font-weight: bold;
       margin-left: $spacing-xs;
     }
   }
   .submit-btn {
-    background: $primary-color;
+    background: $color-primary;
     color: #fff;
     padding: $spacing-sm $spacing-xl;
-    border-radius: $radius-round;
+    border-radius: $radius-full;
+    
+    &.disabled {
+      opacity: 0.6;
+    }
   }
 }
 </style>

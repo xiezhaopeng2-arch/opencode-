@@ -1,0 +1,2134 @@
+openapi: 3.0.3
+info:
+  title: 广西规划馆文创商城 API
+  version: 1.0.0
+  description: |
+    广西规划馆文创商城 RESTful API 规范
+    
+    ## 统一响应格式
+    
+    ### 成功响应
+    ```json
+    {
+      "code": 0,
+      "message": "success",
+      "data": {}
+    }
+    ```
+    
+    ### 失败响应
+    ```json
+    {
+      "code": 400,
+      "message": "错误描述",
+      "data": null
+    }
+    ```
+    
+    ## 鉴权
+    除 `/api/health` 和 `/api/auth/*` 外，其他 API 需要在请求头携带 Token:
+    `Authorization: Bearer <token>`
+
+servers:
+  - url: http://localhost:3000
+    description: 开发环境
+  - url: http://api.example.com
+    description: 生产环境
+
+paths:
+  # ==================== 健康检查 ====================
+  /api/health:
+    get:
+      summary: 健康检查
+      tags:
+        - System
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  status: ok
+                  timestamp: "2026-04-23T00:00:00.000Z"
+                  version: "1.0.0"
+
+  # ==================== 认证 ====================
+  /api/auth/wx-login:
+    post:
+      summary: 微信登录
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  description: 微信登录凭证
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                code: 0
+                message: success
+                data:
+                  token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  userInfo:
+                    id: 1
+                    nickname: "新用户"
+                    avatar: null
+                    points: 0
+        '400':
+          description: 缺少登录凭证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ==================== 商品 ====================
+  /api/products:
+    get:
+      summary: 商品列表
+      tags:
+        - Product
+      parameters:
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [sales, price_asc, price_desc, latest]
+      responses:
+        '200':
+          description: 获取成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /api/products/{id}:
+    get:
+      summary: 商品详情
+      tags:
+        - Product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+        '400':
+          description: 商品ID无效
+        '404':
+          description: 商品不存在
+
+  /api/products/recommend:
+    get:
+      summary: 推荐商品
+      tags:
+        - Product
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/products/search:
+    get:
+      summary: 商品搜索
+      tags:
+        - Product
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 搜索成功
+        '400':
+          description: 搜索关键词不能为空
+
+  # ==================== 分类 ====================
+  /api/categories:
+    get:
+      summary: 分类列表
+      tags:
+        - Category
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 商品SKU ====================
+  /api/products/{id}/skus:
+    get:
+      summary: 商品SKU列表
+      tags:
+        - Product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: 商品ID
+      responses:
+        '200':
+          description: 获取成功
+        '400':
+          description: 商品ID无效
+
+  # ==================== 购物车扩展 ====================
+  /api/cart/items/{id}/select:
+    put:
+      summary: 切换购物车商品选中状态
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - selected
+              properties:
+                selected:
+                  type: boolean
+      responses:
+        '200':
+          description: 操作成功
+
+  /api/cart/select-all:
+    put:
+      summary: 全选/取消全选购物车
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - selected
+              properties:
+                selected:
+                  type: boolean
+      responses:
+        '200':
+          description: 操作成功
+
+  /api/cart/clear-selected:
+    delete:
+      summary: 清空已选购物车商品
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 清空成功
+
+  # ==================== 轮播图 ====================
+  /api/banners:
+    get:
+      summary: 轮播图列表
+      tags:
+        - Banner
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 购物车 ====================
+  /api/cart:
+    get:
+      summary: 获取购物车
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/cart/items:
+    post:
+      summary: 添加购物车
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - productId
+                - quantity
+              properties:
+                productId:
+                  type: integer
+                skuId:
+                  type: integer
+                quantity:
+                  type: integer
+      responses:
+        '200':
+          description: 添加成功
+        '400':
+          description: 参数错误
+
+  /api/cart/items/{id}:
+    put:
+      summary: 更新购物车商品数量
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - quantity
+              properties:
+                quantity:
+                  type: integer
+      responses:
+        '200':
+          description: 更新成功
+
+    delete:
+      summary: 删除购物车商品
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  # ==================== 订单 ====================
+  /api/orders:
+    get:
+      summary: 订单列表
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 获取成功
+
+    post:
+      summary: 创建订单
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - addressId
+                - items
+              properties:
+                addressId:
+                  type: integer
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      productId:
+                        type: integer
+                      skuId:
+                        type: integer
+                      quantity:
+                        type: integer
+                couponId:
+                  type: integer
+                remark:
+                  type: string
+      responses:
+        '200':
+          description: 创建成功
+        '400':
+          description: 参数错误
+        '404':
+          description: 库存不足
+
+  /api/orders/{id}:
+    get:
+      summary: 订单详情
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+        '404':
+          description: 订单不存在
+
+  /api/orders/{id}/cancel:
+    post:
+      summary: 取消订单
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 取消成功
+        '400':
+          description: 订单状态不可取消
+
+  /api/orders/{id}/pay:
+    post:
+      summary: 支付订单
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payType:
+                  type: integer
+                  default: 1
+      responses:
+        '200':
+          description: 支付成功
+        '400':
+          description: 订单状态错误
+
+  /api/orders/{id}/confirm:
+    post:
+      summary: 确认收货
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 确认成功
+
+  /api/orders/{id}/refund:
+    post:
+      summary: 申请退款
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: 申请成功
+
+  # ==================== 用户 ====================
+  /api/user/profile:
+    get:
+      summary: 获取用户信息
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+    put:
+      summary: 更新用户信息
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nickname:
+                  type: string
+                avatar:
+                  type: string
+                gender:
+                  type: integer
+                birthday:
+                  type: string
+                email:
+                  type: string
+      responses:
+        '200':
+          description: 更新成功
+
+  /api/user/addresses:
+    get:
+      summary: 获取地址列表
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+    post:
+      summary: 新增地址
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - consignee
+                - phone
+                - province
+                - city
+                - district
+                - address
+              properties:
+                consignee:
+                  type: string
+                phone:
+                  type: string
+                province:
+                  type: string
+                city:
+                  type: string
+                district:
+                  type: string
+                address:
+                  type: string
+                isDefault:
+                  type: boolean
+      responses:
+        '200':
+          description: 创建成功
+        '400':
+          description: 参数不完整
+
+  /api/user/addresses/{id}:
+    put:
+      summary: 更新地址
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 更新成功
+        '404':
+          description: 地址不存在
+
+    delete:
+      summary: 删除地址
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  # ==================== 积分 ====================
+  /api/points:
+    get:
+      summary: 获取积分余额
+      tags:
+        - Points
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/points/records:
+    get:
+      summary: 积分记录
+      tags:
+        - Points
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: changeType
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/points/exchange:
+    get:
+      summary: 可兑换优惠券
+      tags:
+        - Points
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+    post:
+      summary: 积分兑换优惠券
+      tags:
+        - Points
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - couponId
+              properties:
+                couponId:
+                  type: integer
+      responses:
+        '200':
+          description: 兑换成功
+        '400':
+          description: 积分不足
+
+  # ==================== 用户扩展 ====================
+  /api/user/avatar:
+    post:
+      summary: 上传用户头像
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: 上传成功
+        '400':
+          description: 文件格式或大小错误
+
+  /api/user/profile/completeness:
+    get:
+      summary: 获取用户资料完整性
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 积分兑换记录 ====================
+  /api/points/exchange/records:
+    get:
+      summary: 积分兑换记录
+      tags:
+        - Points
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 优惠券完整接口 ====================
+  /api/coupons/user/{userId}/available:
+    get:
+      summary: 获取用户可用优惠券
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/coupons/validate:
+    post:
+      summary: 验证优惠券是否可用
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+                - couponId
+                - orderAmount
+              properties:
+                userId:
+                  type: integer
+                couponId:
+                  type: integer
+                orderAmount:
+                  type: number
+      responses:
+        '200':
+          description: 验证成功
+
+  /api/coupons/orders/{orderId}/coupons/{couponId}:
+    post:
+      summary: 应用优惠券到订单
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: couponId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 应用成功
+        '400':
+          description: 操作失败
+
+    delete:
+      summary: 移除订单已应用优惠券
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: couponId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 移除成功
+
+  /api/coupons/admin/coupons:
+    get:
+      summary: 管理员获取优惠券列表
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: isExchangeable
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: 获取成功
+
+    post:
+      summary: 管理员创建优惠券
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - discountType
+                - discountValue
+                - minAmount
+                - startTime
+                - endTime
+              properties:
+                name:
+                  type: string
+                discountType:
+                  type: string
+                  enum: [fixed, percentage]
+                discountValue:
+                  type: number
+                minAmount:
+                  type: number
+                usageLimit:
+                  type: integer
+                startTime:
+                  type: string
+                  format: date-time
+                endTime:
+                  type: string
+                  format: date-time
+                status:
+                  type: integer
+                pointsRequired:
+                  type: integer
+                isExchangeable:
+                  type: boolean
+      responses:
+        '200':
+          description: 创建成功
+
+  /api/coupons/admin/coupons/{id}:
+    put:
+      summary: 管理员更新优惠券
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 更新成功
+
+    delete:
+      summary: 管理员删除优惠券
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  # ==================== 评论模块 ====================
+  /api/reviews:
+    post:
+      summary: 提交评论
+      tags:
+        - Review
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - productId
+                - rating
+              properties:
+                productId:
+                  type: integer
+                orderId:
+                  type: integer
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                content:
+                  type: string
+                  maxLength: 500
+                isAnonymous:
+                  type: boolean
+                images:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 3
+      responses:
+        '200':
+          description: 提交成功
+        '400':
+          description: 参数错误
+
+  /api/reviews/{id}:
+    get:
+      summary: 获取评论详情
+      tags:
+        - Review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+        '404':
+          description: 评论不存在
+
+    delete:
+      summary: 删除评论
+      tags:
+        - Review
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  /api/products/{productId}/reviews:
+    get:
+      summary: 获取商品评论列表
+      tags:
+        - Review
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [newest, rating, oldest]
+        - name: hasImage
+          in: query
+          schema:
+            type: boolean
+        - name: rating
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/users/{userId}/reviews:
+    get:
+      summary: 获取用户评论列表
+      tags:
+        - Review
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/reviews/{id}/status:
+    put:
+      summary: 更新评论状态
+      tags:
+        - Review
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: integer
+      responses:
+        '200':
+          description: 更新成功
+
+  /api/upload/review-images:
+    post:
+      summary: 上传评论图片
+      tags:
+        - Review
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: 上传成功
+
+  # ==================== 管理员评论管理 ====================
+  /api/admin/reviews:
+    get:
+      summary: 管理员获取评论列表
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - name: productId
+          in: query
+          schema:
+            type: integer
+        - name: userId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/admin/reviews/{id}:
+    get:
+      summary: 管理员获取评论详情
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+    delete:
+      summary: 管理员删除评论
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  /api/admin/reviews/{id}/status:
+    put:
+      summary: 管理员更新评论状态
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: integer
+      responses:
+        '200':
+          description: 更新成功
+
+  /api/admin/reviews/batch-delete:
+    post:
+      summary: 管理员批量删除评论
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  # ==================== 管理员订单操作 ====================
+  /api/admin/orders/{id}/ship:
+    post:
+      summary: 管理员发货
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - expressNo
+              properties:
+                expressNo:
+                  type: string
+      responses:
+        '200':
+          description: 发货成功
+
+  /api/admin/orders/{id}/cancel:
+    post:
+      summary: 管理员取消订单
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: 取消成功
+
+  /api/admin/orders/{id}/refund:
+    post:
+      summary: 管理员审核退款
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - approved
+              properties:
+                approved:
+                  type: boolean
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: 处理成功
+
+  # ==================== 订单状态机 ====================
+  /api/order-state/{id}/transition:
+    post:
+      summary: 订单状态转换
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - event
+              properties:
+                event:
+                  type: string
+      responses:
+        '200':
+          description: 转换成功
+
+  /api/order-state/{id}/status-history:
+    get:
+      summary: 订单状态变更历史
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/order-state/{id}/available-transitions:
+    get:
+      summary: 订单可用状态转换
+      tags:
+        - Order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/order-state/state-transition-graph:
+    get:
+      summary: 订单状态转换图
+      tags:
+        - Order
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 搜索历史 ====================
+  /api/search-history:
+    post:
+      summary: 保存搜索历史
+      tags:
+        - Search
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - keyword
+              properties:
+                keyword:
+                  type: string
+      responses:
+        '200':
+          description: 保存成功
+
+  # ==================== 系统设置 ====================
+  /api/settings/all:
+    get:
+      summary: 获取所有设置
+      tags:
+        - System
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/settings/{group}:
+    get:
+      summary: 按分组获取设置
+      tags:
+        - System
+      parameters:
+        - name: group
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+
+    put:
+      summary: 保存分组设置
+      tags:
+        - System
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: group
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: 保存成功
+
+  # ==================== 统计数据 ====================
+  /api/stat/dashboard:
+    get:
+      summary: 仪表盘统计数据
+      tags:
+        - Stat
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/stat/sales:
+    get:
+      summary: 销售统计
+      tags:
+        - Stat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/stat/users:
+    get:
+      summary: 用户统计
+      tags:
+        - Stat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/stat/products:
+    get:
+      summary: 商品统计
+      tags:
+        - Stat
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/stat/calculate:
+    post:
+      summary: 触发统计计算
+      tags:
+        - Stat
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 计算成功
+
+  # ==================== 优惠券 ====================
+  /api/coupons:
+    get:
+      summary: 我的优惠券
+      tags:
+        - Coupon
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 管理员 - 商品 ====================
+  /api/admin/products:
+    get:
+      summary: 管理商品列表
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: keyword
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+    post:
+      summary: 创建商品
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - categoryId
+                - price
+                - salePrice
+              properties:
+                name:
+                  type: string
+                subtitle:
+                  type: string
+                categoryId:
+                  type: integer
+                price:
+                  type: number
+                salePrice:
+                  type: number
+                stock:
+                  type: integer
+                images:
+                  type: array
+                  items:
+                    type: string
+                content:
+                  type: string
+      responses:
+        '200':
+          description: 创建成功
+
+  /api/admin/products/{id}:
+    put:
+      summary: 更新商品
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 更新成功
+        '404':
+          description: 商品不存在
+
+    delete:
+      summary: 删除商品
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 删除成功
+
+  /api/admin/products/{id}/status:
+    put:
+      summary: 更新商品状态
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: integer
+      responses:
+        '200':
+          description: 更新成功
+
+  # ==================== 管理员 - 订单 ====================
+  /api/admin/orders:
+    get:
+      summary: 管理订单列表
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/admin/orders/{id}/status:
+    put:
+      summary: 更新订单状态
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: integer
+      responses:
+        '200':
+          description: 更新成功
+
+  # ==================== 管理员 - 用户 ====================
+  /api/admin/users:
+    get:
+      summary: 用户列表
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: keyword
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 获取成功
+
+  /api/admin/users/{id}:
+    get:
+      summary: 用户详情
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 获取成功
+
+  # ==================== 管理员 - 积分 ====================
+  /api/admin/points:
+    get:
+      summary: 积分记录
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 获取成功
+
+    post:
+      summary: 手动发放积分
+      tags:
+        - Admin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+                - points
+                - changeType
+              properties:
+                userId:
+                  type: integer
+                points:
+                  type: integer
+                changeType:
+                  type: string
+                description:
+                  type: string
+      responses:
+        '200':
+          description: 发放成功
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT Token鉴权
+
+  schemas:
+    SuccessResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: success
+        data:
+          type: object
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 400
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          example: null
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        openid:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        nickname:
+          type: string
+          nullable: true
+        avatar:
+          type: string
+          nullable: true
+        gender:
+          type: integer
+        birthday:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        points:
+          type: integer
+        balance:
+          type: number
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subtitle:
+          type: string
+          nullable: true
+        price:
+          type: string
+        salePrice:
+          type: string
+        stock:
+          type: integer
+        sales:
+          type: integer
+        image:
+          type: string
+          nullable: true
+        images:
+          type: array
+          items:
+            type: string
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderNo:
+          type: string
+        status:
+          type: integer
+        statusText:
+          type: string
+        totalAmount:
+          type: string
+        freightAmount:
+          type: string
+        discountAmount:
+          type: string
+        payAmount:
+          type: string
+        receiver:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        remark:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        expireTime:
+          type: string
+          nullable: true
+
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        image:
+          type: string
+        price:
+          type: string
+        quantity:
+          type: integer
+        selected:
+          type: boolean
+
+    Coupon:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        discountType:
+          type: string
+        discountValue:
+          type: number
+        minAmount:
+          type: number
+        startTime:
+          type: string
+        endTime:
+          type: string
+        status:
+          type: string
+
+    PointsRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: integer
+        points:
+          type: integer
+        changeType:
+          type: string
+        orderId:
+          type: integer
+          nullable: true
+        remark:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer

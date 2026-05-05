@@ -1,33 +1,17 @@
 import { reviewService } from '../src/services/reviewService';
+import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
+import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 模拟 Prisma Client
-jest.mock('@prisma/client', () => {
-  const mockPrisma = {
-    product: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    review: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      count: jest.fn(),
-      delete: jest.fn(),
-      update: jest.fn(),
-    },
-    reviewImage: {
-      createMany: jest.fn(),
-    },
-  };
-  return { PrismaClient: jest.fn(() => mockPrisma) };
-});
+// 使用类型安全的 Prisma mock
+const mockPrisma: MockPrismaClient = createPrismaMock();
+
+jest.mock('../src/utils/prisma', () => ({
+  prisma: mockPrisma,
+}));
 
 describe('reviewService', () => {
-  let mockPrisma: any;
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockPrisma = new (require('@prisma/client').PrismaClient)();
+    clearAllMocks(mockPrisma);
   });
 
   describe('createReview', () => {
@@ -57,8 +41,8 @@ describe('reviewService', () => {
       };
 
       // 模拟函数返回
-      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
-      mockPrisma.review.create.mockResolvedValue(mockReview);
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct as any);
+      mockPrisma.review.create.mockResolvedValue(mockReview as any);
       mockPrisma.reviewImage.createMany.mockResolvedValue({ count: 2 });
       mockPrisma.review.findUnique.mockResolvedValue({
         ...mockReview,
@@ -68,7 +52,7 @@ describe('reviewService', () => {
           { id: 1, url: 'http://example.com/image1.jpg', sort: 0 },
           { id: 2, url: 'http://example.com/image2.jpg', sort: 1 },
         ],
-      });
+      } as any);
       mockPrisma.review.findMany.mockResolvedValue([]);
 
       // 执行测试

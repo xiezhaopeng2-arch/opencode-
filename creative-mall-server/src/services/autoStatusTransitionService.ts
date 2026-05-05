@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../utils/prisma';
 import { OrderStateMachineService } from './stateMachine/orderStateMachineService';
 import { OrderStatusEvent } from './stateMachine/orderStatusEnums';
-
-const prisma = new PrismaClient();
 
 export class AutoStatusTransitionService {
   private static instance: AutoStatusTransitionService;
@@ -126,6 +124,7 @@ export class AutoStatusTransitionService {
             order.id,
             OrderStatusEvent.TIMEOUT,
             {
+              orderId: order.id,
               operatorType: 'system',
               reason: '订单超时自动取消',
               metadata: {

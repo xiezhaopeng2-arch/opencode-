@@ -11,6 +11,7 @@ export interface AdminLoginResponse {
     id: number
     username: string
     nickname: string
+    role: string
   }
 }
 

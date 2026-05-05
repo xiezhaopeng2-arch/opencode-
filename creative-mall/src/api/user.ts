@@ -104,3 +104,25 @@ export const getProfileCompleteness = () => {
     suggestions: string[]
   }>('/api/user/profile/completeness')
 }
+
+// 邮箱密码登录
+export const emailLogin = (data: { email: string; password: string }) => {
+  return post<LoginResponse>('/api/auth/email-login', data)
+}
+
+// 邮箱密码注册
+export const emailRegister = (data: { 
+  email: string; 
+  password: string; 
+  nickname?: string;
+}) => {
+  return post<LoginResponse>('/api/auth/email-register', data)
+}
+
+// 重置密码（简化版，无需验证码）
+export const resetPassword = (data: { 
+  email: string; 
+  newPassword: string 
+}) => {
+  return post<{ message: string }>('/api/auth/reset-password', data)
+}

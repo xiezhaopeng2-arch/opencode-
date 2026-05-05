@@ -1,6 +1,7 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import router from '@/router'
 
 // 创建 axios 实例
 // 注意：baseURL 已包含 /api 前缀，API 模块中请勿重复添加 /api/ 前缀！
@@ -36,8 +37,8 @@ service.interceptors.response.use(
     if (data.code === 0 || data.code === 200) {
       return data.data
     } else {
-      ElMessage.error(data.message || '请求失败')
-      return Promise.reject(new Error(data.message || '请求失败'))
+      // 业务错误不在这里提示（避免重复），由调用方处理
+      return Promise.reject(data)
     }
   },
   (error) => {
@@ -47,10 +48,13 @@ service.interceptors.response.use(
       switch (response.status) {
         case 401:
           // 未授权，清除登录状态并跳转到登录页
+          // 注意：不在这里显示 ElMessage，避免和登录页的 ElMessageBox 重复提示
           const userStore = useUserStore()
           userStore.logout()
-          window.location.href = '/login'
-          ElMessage.error('登录已过期，请重新登录')
+          // 如果不是在登录页，才跳转到登录页（避免登录失败时又刷新登录页）
+          if (!window.location.pathname.includes('/login')) {
+            router.push('/login')
+          }
           break
         case 403:
           ElMessage.error('没有权限访问')

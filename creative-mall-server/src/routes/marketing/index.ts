@@ -7,11 +7,9 @@ import pointsRuleRouter from './pointsRule';
 
 const router = new Router();
 
-// 优惠券模板管理
-router.use('/coupons', couponTemplateRouter.routes());
+// 优惠券模板管�?router.use('/coupons', couponTemplateRouter.routes());
 
-// 用户优惠券管理
-router.use('/user-coupons', userCouponRouter.routes());
+// 用户优惠券管�?router.use('/user-coupons', userCouponRouter.routes());
 
 // 积分规则管理
 router.use('/points', pointsRuleRouter.routes());

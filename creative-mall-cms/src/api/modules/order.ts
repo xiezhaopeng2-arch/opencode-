@@ -25,6 +25,9 @@ export interface Order {
   remark?: string
   items: OrderItem[]
   createdAt: string
+  payTime?: string
+  shippingTime?: string
+  expressNo?: string
 }
 
 export interface OrderListParams {
@@ -46,20 +49,28 @@ export interface OrderListResponse {
 
 // 获取订单列表
 export const getOrderList = (params: OrderListParams) => {
-  return request.get<OrderListResponse>('/orders', { params })
+  return request.get<OrderListResponse>('/admin/orders', { params })
 }
 
 // 获取订单详情
 export const getOrderDetail = (id: number) => {
-  return request.get<Order>(`/api/orders/${id}`)
+  return request.get<Order>(`/admin/orders/${id}`)
 }
+
+// 别名：获取订单详情（兼容 orderApi.getDetail 调用）
+export const getDetail = getOrderDetail
 
 // 订单发货
 export const shipOrder = (id: number, expressNo: string) => {
-  return request.post<void>(`/api/admin/orders/${id}/ship`, { expressNo })
+  return request.post<void>(`/admin/orders/${id}/ship`, { expressNo })
 }
 
 // 取消订单
-export const cancelOrder = (id: number) => {
-  return request.post<void>(`/api/admin/orders/${id}/cancel`)
+export const cancelOrder = (id: number, reason?: string) => {
+  return request.post<void>(`/admin/orders/${id}/cancel`, { reason })
+}
+
+// 审核退款
+export const reviewRefund = (id: number, approved: boolean, reason?: string) => {
+  return request.post<void>(`/admin/orders/${id}/refund`, { approved, reason })
 }

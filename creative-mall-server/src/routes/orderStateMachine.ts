@@ -1,17 +1,17 @@
-import Router from '@koa/router';
+import Router from 'koa-router';
 import { orderStateMachineController } from '../controllers/orderStateMachineController';
-import { auth } from '../middlewares/auth';
+import { userAuth } from '../middlewares/auth';
 
-const router = new Router({ prefix: '/api/orders' });
+const router = new Router();
 
 // 用户状态转换接口
-router.post('/:id/transition', auth, orderStateMachineController.transition);
+router.post('/:id/transition', userAuth, orderStateMachineController.transition);
 
 // 获取订单状态历史
-router.get('/:id/status-history', auth, orderStateMachineController.getStatusHistory);
+router.get('/:id/status-history', userAuth, orderStateMachineController.getStatusHistory);
 
 // 获取订单可用转换
-router.get('/:id/available-transitions', auth, orderStateMachineController.getAvailableTransitions);
+router.get('/:id/available-transitions', userAuth, orderStateMachineController.getAvailableTransitions);
 
 // 验证状态转换
 router.get('/:id/validate-transition', auth, orderStateMachineController.validateTransition);

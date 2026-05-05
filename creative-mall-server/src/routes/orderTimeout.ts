@@ -1,13 +1,13 @@
 import Router from 'koa-router';
 import { orderTimeoutController } from '../controllers/orderTimeoutController';
-import { auth } from '../middlewares/auth';
+import { adminAuth } from '../middlewares/auth';
 
 const router = new Router({
   prefix: '/api/admin/orders/timeout',
 });
 
-// 所有管理接口都需要管理员权限（暂时使用普通用户权限，后续可以添加管理员权限验证）
-router.use(auth);
+// 所有管理接口都需要管理员权限
+router.use(adminAuth);
 
 // 手动触发超时订单检查
 router.post('/check', orderTimeoutController.manualCheck);
