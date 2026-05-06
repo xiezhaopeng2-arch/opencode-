@@ -3,10 +3,15 @@ import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
 import router from '@/router'
 
-// 创建 axios 实例
-// 注意：baseURL 已包含 /api 前缀，API 模块中请勿重复添加 /api/ 前缀！
+// 1. 优化地址处理：确保环境变量生效，并处理末尾斜杠
+let BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+// 移除末尾的斜杠，防止与请求路径拼接出双斜杠 //
+if (BASE_URL.endsWith('/')) {
+  BASE_URL = BASE_URL.slice(0, -1)
+}
+
 const service: AxiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -20,6 +25,12 @@ service.interceptors.request.use(
     if (userStore.token) {
       config.headers.Authorization = `Bearer ${userStore.token}`
     }
+    
+    // 2. 规范化请求路径：确保 url 以 / 开头
+    if (config.url && !config.url.startsWith('/') && !config.url.startsWith('http')) {
+      config.url = `/${config.url}`
+    }
+    
     return config
   },
   (error) => {
@@ -34,10 +45,13 @@ service.interceptors.response.use(
     const { data } = response
     
     // 根据后端返回的 code 判断请求是否成功
+    // 兼容 code 为 0 或 200 的情况
     if (data.code === 0 || data.code === 200) {
       return data.data
     } else {
-      // 业务错误不在这里提示（避免重复），由调用方处理
+      // 3. 增强提示：如果后端返回了具体的业务错误信息，在这里统一拦截提示
+      // 如果你希望某些特殊接口自己处理错误，可以在调用时传参控制，但通常全局提示更省心
+      ElMessage.error(data.message || '业务请求失败')
       return Promise.reject(data)
     }
   },
@@ -47,29 +61,34 @@ service.interceptors.response.use(
     if (response) {
       switch (response.status) {
         case 401:
-          // 未授权，清除登录状态并跳转到登录页
-          // 注意：不在这里显示 ElMessage，避免和登录页的 ElMessageBox 重复提示
+          // 4. 防止重复跳转：未授权清理状态
           const userStore = useUserStore()
           userStore.logout()
-          // 如果不是在登录页，才跳转到登录页（避免登录失败时又刷新登录页）
+          // 只有不在登录页时才跳转，并记录当前页面以便登录后跳回
           if (!window.location.pathname.includes('/login')) {
-            router.push('/login')
+            ElMessage.warning('登录已过期，请重新登录')
+            router.push(`/login?redirect=${router.currentRoute.value.fullPath}`)
           }
           break
         case 403:
-          ElMessage.error('没有权限访问')
+          ElMessage.error('权限不足，禁止访问')
           break
         case 404:
-          ElMessage.error('请求的资源不存在')
+          ElMessage.error('请求地址不存在 (404)')
           break
         case 500:
-          ElMessage.error('服务器错误')
+          ElMessage.error('服务器内部错误 (500)')
           break
         default:
-          ElMessage.error(response.data?.message || '请求失败')
+          ElMessage.error(response.data?.message || '系统繁忙，请稍后再试')
       }
     } else {
-      ElMessage.error('网络错误，请检查网络连接')
+      // 5. 处理断网或请求超时
+      if (error.message.includes('timeout')) {
+        ElMessage.error('网络请求超时，请检查服务器连接')
+      } else {
+        ElMessage.error('网络错误，无法连接到 API 服务器')
+      }
     }
     
     return Promise.reject(error)
