@@ -175,7 +175,8 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  // --- 核心修复：在此处添加 '/admin/' ---
+  history: createWebHistory('/admin/'),
   routes,
 })
 
