@@ -1,19 +1,44 @@
-// 使用类型安全的 Prisma mock
-import { createPrismaMock, clearAllMocks, PartialModel } from '../src/utils/mockPrisma';
-import { MockPrismaClient } from '../src/types/prisma-mock';
-
-const mockPrisma: MockPrismaClient = createPrismaMock();
-
+// 在 jest.mock 工厂函数内部创建 mock
 jest.mock('../src/utils/prisma', () => ({
-  prisma: mockPrisma,
+  prisma: {
+    product: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      findFirst: jest.fn(),
+      upsert: jest.fn(),
+      count: jest.fn(),
+      aggregate: jest.fn(),
+      groupBy: jest.fn(),
+    },
+    cart: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      findFirst: jest.fn(),
+      upsert: jest.fn(),
+      count: jest.fn(),
+      aggregate: jest.fn(),
+      groupBy: jest.fn(),
+      updateMany: jest.fn(),
+      deleteMany: jest.fn(),
+    },
+  },
 }));
+
+// 获取 mock 实例
+const { prisma: mockPrisma } = require('../src/utils/prisma');
 
 import { expect, describe, it, beforeEach, jest } from '@jest/globals';
 import { cartService } from '../src/services/cartService';
 
 describe('cartService', () => {
   beforeEach(() => {
-    clearAllMocks(mockPrisma);
+    jest.clearAllMocks();
   });
 
   describe('addToCart', () => {

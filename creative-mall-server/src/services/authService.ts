@@ -1,8 +1,8 @@
 import { User } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { getWxSession } from '../utils/wechat';
-import { generateUserToken, generateAdminToken, verifyUserToken, verifyAdminToken } from '../utils/jwt';
-import bcrypt from 'bcrypt';
+import { generateUserToken, verifyUserToken, verifyAdminToken } from '../utils/jwt';
+import bcrypt from 'bcryptjs';
 
 export interface WxLoginResult {
   token: string;
@@ -17,6 +17,23 @@ export interface EmailLoginResult {
 export interface TokenType {
   type: 'user' | 'admin';
   id: number;
+}
+
+// 验证码存储（生产环境应使用 Redis）
+const verificationCodes = new Map<string, { code: string; expiresAt: number }>();
+
+// 登录失败尝试记录（生产环境应使用 Redis）
+const loginAttempts = new Map<string, { count: number; lockedUntil: number }>();
+
+// 验证码有效期（分钟）
+const CODE_EXPIRY_MINUTES = 5;
+// 登录锁定阈值
+const LOGIN_MAX_ATTEMPTS = 5;
+// 登录锁定时间（分钟）
+const LOGIN_LOCKOUT_MINUTES = 15;
+
+function generateResetCode(): string {
+  return Math.random().toString().substring(2, 8).padStart(6, '0');
 }
 
 export const authService = {
@@ -54,13 +71,23 @@ export const authService = {
   },
 
   /**
-   * 邮箱密码登录
+   * 邮箱密码登录（带暴力破解防护）
    * @param email 邮箱
    * @param password 密码
    * @returns 包含 JWT token 和用户信息
    */
   async emailLogin(email: string, password: string): Promise<EmailLoginResult> {
+    console.log('[AUTH service] emailLogin called with email:', email);
+    // 检查登录锁定
+    const attempts = loginAttempts.get(email);
+    if (attempts && attempts.lockedUntil > Date.now()) {
+      const remainingMinutes = Math.ceil((attempts.lockedUntil - Date.now()) / 60000);
+      console.log('[AUTH service] account locked, remaining minutes:', remainingMinutes);
+      throw new Error(`登录失败次数过多，请 ${remainingMinutes} 分钟后再试`);
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
+    console.log('[AUTH service] user lookup result:', user ? `found (id=${user.id})` : 'not found');
 
     if (!user) {
       throw new Error('用户不存在');
@@ -75,9 +102,25 @@ export const authService = {
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+
     if (!isPasswordValid) {
-      throw new Error('密码错误');
+      // 记录失败尝试
+      const currentAttempts = loginAttempts.get(email) || { count: 0, lockedUntil: 0 };
+      currentAttempts.count += 1;
+
+      if (currentAttempts.count >= LOGIN_MAX_ATTEMPTS) {
+        currentAttempts.lockedUntil = Date.now() + LOGIN_LOCKOUT_MINUTES * 60 * 1000;
+        loginAttempts.set(email, currentAttempts);
+        throw new Error(`登录失败次数过多，账户已锁定 ${LOGIN_LOCKOUT_MINUTES} 分钟`);
+      }
+
+      loginAttempts.set(email, currentAttempts);
+      const remainingAttempts = LOGIN_MAX_ATTEMPTS - currentAttempts.count;
+      throw new Error(`密码错误，剩余 ${remainingAttempts} 次尝试机会`);
     }
+
+    // 登录成功，清除失败记录
+    loginAttempts.delete(email);
 
     const token = generateUserToken({ userId: user.id });
 
@@ -119,6 +162,84 @@ export const authService = {
     const token = generateUserToken({ userId: user.id });
 
     return { token, user };
+  },
+
+  /**
+   * 发送邮箱验证码
+   * @param email 邮箱
+   * @param purpose 用途：'register' | 'reset-password'
+   */
+  async sendEmailVerificationCode(email: string, purpose: 'register' | 'reset-password' = 'register'): Promise<void> {
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+
+    if (purpose === 'register' && existingUser) {
+      throw new Error('该邮箱已被注册');
+    }
+
+    if (purpose === 'reset-password' && !existingUser) {
+      throw new Error('该邮箱未注册');
+    }
+
+    const code = generateResetCode();
+    const expiresAt = Date.now() + CODE_EXPIRY_MINUTES * 60 * 1000;
+
+    verificationCodes.set(email, { code, expiresAt });
+
+    console.log(`[邮箱验证码] 发送到 ${email}: ${code} (用途: ${purpose})`);
+
+    // TODO: 实现真实的邮件发送
+    // await sendEmail(email, '您的验证码', `您的验证码是: ${code}，${CODE_EXPIRY_MINUTES}分钟内有效`);
+  },
+
+  /**
+   * 验证邮箱验证码
+   * @param email 邮箱
+   * @param code 验证码
+   * @param purpose 用途
+   */
+  async verifyEmailCode(email: string, code: string, purpose: 'register' | 'reset-password' = 'register'): Promise<void> {
+    const stored = verificationCodes.get(email);
+
+    if (!stored) {
+      throw new Error('请先获取验证码');
+    }
+
+    if (Date.now() > stored.expiresAt) {
+      verificationCodes.delete(email);
+      throw new Error('验证码已过期，请重新获取');
+    }
+
+    if (stored.code !== code) {
+      throw new Error('验证码错误');
+    }
+
+    // 验证成功后删除验证码
+    verificationCodes.delete(email);
+  },
+
+  /**
+   * 验证密码重置验证码
+   * @param email 邮箱
+   * @param code 验证码
+   */
+  async verifyResetCode(email: string, code: string): Promise<void> {
+    const stored = verificationCodes.get(email);
+
+    if (!stored) {
+      throw new Error('请先获取验证码');
+    }
+
+    if (Date.now() > stored.expiresAt) {
+      verificationCodes.delete(email);
+      throw new Error('验证码已过期，请重新获取');
+    }
+
+    if (stored.code !== code) {
+      throw new Error('验证码错误');
+    }
+
+    // 验证成功后删除验证码
+    verificationCodes.delete(email);
   },
 
   /**

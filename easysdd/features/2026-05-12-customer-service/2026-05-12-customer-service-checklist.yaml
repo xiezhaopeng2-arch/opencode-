@@ -1,0 +1,54 @@
+slug: customer-service
+date: 2026-05-12
+title: 客服功能
+status: accepted
+version: 1.0
+created: 2026-05-12
+acceptance: 2026-05-12-customer-service-acceptance.md
+
+checklist:
+  - section: 数据库设计
+    items:
+      - [x] 创建CustomerServiceMessage表
+      - [x] 编写数据库迁移脚本（db push）
+
+  - section: 后端API
+    items:
+      - [x] 实现客服服务（customerService.ts）
+      - [x] 实现发送客服消息接口
+      - [x] 实现获取客服消息接口
+      - [x] 实现回复客服消息接口
+      - [x] 实现客服状态管理
+      - [x] 实现图片上传接口
+      - [x] 实现客服统计接口
+      - [ ] 编写单元测试
+
+  - section: 用户端前端
+    items:
+      - [x] 创建客服聊天页面（pages/customer-service/index.vue）
+      - [x] 实现消息发送功能（文本+图片）
+      - [x] 实现消息历史查看（分页加载）
+      - [x] 集成客服入口（修改product/detail.vue）
+      - [x] 实现客服状态显示
+      - [x] 注册页面路由（pages.json）
+
+  - section: 商家端前端
+    items:
+      - [x] 创建客服消息管理页面（views/customer-service/messages.vue）
+      - [x] 实现消息列表展示
+      - [x] 实现消息回复功能
+      - [x] 实现状态管理（标记已读/待处理）
+      - [x] 实现统计功能（统计卡片）
+      - [x] 注册CMS路由和侧边栏菜单
+
+  - section: 集成测试
+    items:
+      - [ ] 前后端集成测试
+      - [ ] 客服消息流转测试
+      - [ ] 性能测试
+      - [ ] 用户验收测试
+
+  - section: 部署准备
+    items:
+      - [ ] 更新API文档
+      - [ ] 更新用户手册

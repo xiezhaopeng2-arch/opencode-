@@ -17,7 +17,7 @@
         </view>
         <view class="info-row">
           <text class="info-label">支付金额</text>
-          <text class="info-value amount">¥{{ order.finalAmount.toFixed(2) }}</text>
+          <text class="info-value amount">¥{{ order.payAmount.toFixed(2) }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">支付方式</text>
@@ -52,7 +52,7 @@
         </view>
         <view class="info-row">
           <text class="info-label">订单金额</text>
-          <text class="info-value amount">¥{{ order.finalAmount.toFixed(2) }}</text>
+          <text class="info-value amount">¥{{ order.payAmount.toFixed(2) }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">失败原因</text>
@@ -83,7 +83,7 @@
         </view>
         <view class="info-row">
           <text class="info-label">订单金额</text>
-          <text class="info-value amount">¥{{ order.finalAmount.toFixed(2) }}</text>
+          <text class="info-value amount">¥{{ order.payAmount.toFixed(2) }}</text>
         </view>
         <view class="info-row">
           <text class="info-label">超时时间</text>
@@ -119,7 +119,7 @@ export default {
     const failReason = ref('');
     const order = ref({
       orderNo: '',
-      finalAmount: 0,
+      payAmount: 0,
       payTime: null,
     });
     const isLoading = ref(true);

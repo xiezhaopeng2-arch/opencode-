@@ -71,9 +71,24 @@
         <text class="label">我的收藏</text>
         <text class="arrow">></text>
       </view>
+      <view class="menu-item" @click="onFootprint">
+        <text class="iconfont icon-history"></text>
+        <text class="label">浏览足迹</text>
+        <text class="arrow">></text>
+      </view>
+      <view class="menu-item" @click="onMessage">
+        <text class="iconfont icon-notice"></text>
+        <text class="label">消息通知</text>
+        <text class="arrow">></text>
+      </view>
       <view class="menu-item" @click="onCoupon">
         <text class="iconfont icon-ticket"></text>
         <text class="label">优惠券</text>
+        <text class="arrow">></text>
+      </view>
+      <view class="menu-item" @click="onCard">
+        <text class="iconfont icon-card"></text>
+        <text class="label">我的卡券</text>
         <text class="arrow">></text>
       </view>
       <view class="menu-item" @click="onPointsMall">
@@ -201,7 +216,25 @@ const onFavorite = () => {
     onLogin()
     return
   }
-  uni.showToast({ title: '功能开发中', icon: 'none' })
+  uni.navigateTo({ url: '/pages/user/collect' })
+}
+
+// 浏览足迹
+const onFootprint = () => {
+  if (!isLoggedIn.value) {
+    onLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/user/footprint' })
+}
+
+// 消息通知
+const onMessage = () => {
+  if (!isLoggedIn.value) {
+    onLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/user/message' })
 }
 
 // 优惠券
@@ -219,7 +252,7 @@ const onPoints = () => {
     onLogin()
     return
   }
-  uni.navigateTo({ url: '/pages/points/index' })
+  uni.navigateTo({ url: '/pages/user/points' })
 }
 
 // 积分商城
@@ -229,6 +262,15 @@ const onPointsMall = () => {
     return
   }
   uni.showToast({ title: '积分商城即将开放', icon: 'none' })
+}
+
+// 我的卡券
+const onCard = () => {
+  if (!isLoggedIn.value) {
+    onLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/card/list' })
 }
 
 // 帮助中心

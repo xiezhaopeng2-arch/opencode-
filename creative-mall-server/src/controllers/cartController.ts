@@ -12,8 +12,8 @@ export const cartController = {
       const userId = ctx.state.user.userId;
       const data = await cartService.getCart(userId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -28,8 +28,8 @@ export const cartController = {
       await cartService.addToCart(userId, productId, skuId, quantity);
       const data = await cartService.getCart(userId);
       success(ctx, data, '加入购物车成功');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -45,8 +45,8 @@ export const cartController = {
       await cartService.updateQuantity(id, userId, quantity);
       const data = await cartService.getCart(userId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -61,8 +61,8 @@ export const cartController = {
       await cartService.remove(id, userId);
       const data = await cartService.getCart(userId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -78,8 +78,8 @@ export const cartController = {
       await cartService.toggleSelect(id, userId, selected);
       const data = await cartService.getCart(userId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -94,8 +94,8 @@ export const cartController = {
       await cartService.selectAll(userId, selected);
       const data = await cartService.getCart(userId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -109,8 +109,8 @@ export const cartController = {
       await cartService.clearSelected(userId);
       const data = await cartService.getCart(userId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   }
 };

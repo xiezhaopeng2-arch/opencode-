@@ -1,10 +1,62 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["CLAUDE.md", "AGENTS.md", ".opencode/skills/*/SKILL.md"],
+  "instructions": ["CLAUDE.md", "AGENTS.md", ".opencode/skills/*/SKILL.md", ".opencode/agents/master-agent.md", ".opencode/agents/master-agent-fix.md"],
   "agent": {
     "easysdd": {
       "description": "使用 EasySDD 规约驱动开发工作流进行功能开发、bug修复和知识沉淀",
       "prompt": "你是一个使用 EasySDD 工作流的 AI 编程助手。当用户描述需求时，优先使用 easysdd 技能来处理：新功能用 easysdd-feature，bug修复用 easysdd-issue，知识沉淀用 learning/tricks/decisions/explore。"
+    },
+    "master-agent": {
+      "description": "多agent开发团队的主协调agent，负责调配4个子agent完成全部功能开发",
+      "prompt": ".opencode/agents/master-agent.md"
+    },
+    "master-agent-fix": {
+      "description": "项目修复调度主agent，负责调配3个专项修复子agent完成验收问题修复",
+      "prompt": ".opencode/agents/master-agent-fix.md"
+    },
+    "agent-1-payment": {
+      "description": "交易与支付模块开发agent，负责P0售后/退款流程和P0卡券系统前端",
+      "prompt": ".opencode/agents/agent-1-payment.md"
+    },
+    "agent-2-cms": {
+      "description": "CMS后台管理模块开发agent，负责P1 CMS管理页面和P2 CMS高级管理页面",
+      "prompt": ".opencode/agents/agent-2-cms.md"
+    },
+    "agent-3-frontend": {
+      "description": "前端用户体验模块开发agent，负责P1客服功能和P2前端体验页面",
+      "prompt": ".opencode/agents/agent-3-frontend.md"
+    },
+    "agent-4-debt-marketing": {
+      "description": "技术债务与营销扩展模块开发agent，负责技术债务处理和P3营销系统扩展",
+      "prompt": ".opencode/agents/agent-4-debt-marketing.md"
+    },
+    "agent-5-verification": {
+      "description": "验证与测试agent，在全部开发完成后对代码进行静态检查、模拟测试和bug追踪",
+      "prompt": ".opencode/agents/agent-5-verification.md"
+    },
+    "agent-6-eslint-fix": {
+      "description": "ESLint配置修复agent，负责配置和修复ESLint相关问题",
+      "prompt": ".opencode/agents/agent-6-eslint-fix.md"
+    },
+    "agent-7-test-fix": {
+      "description": "测试套件修复agent，负责修复失败的单元测试套件",
+      "prompt": ".opencode/agents/agent-7-test-fix.md"
+    },
+    "agent-8-e2e-test": {
+      "description": "端到端测试验证agent，负责启动服务并验证完整业务流程",
+      "prompt": ".opencode/agents/agent-8-e2e-test.md"
+    },
+    "red-blue-command": {
+      "description": "红蓝对抗演练总指挥agent，负责协调红蓝双方Agent、监控进度、评分裁决直到蓝队获胜",
+      "prompt": ".opencode/agents/agent-red-blue-command.md"
+    },
+    "red-team": {
+      "description": "红队攻击专家agent，负责模拟用户行为、全面测试功能、发现并报告所有Bug",
+      "prompt": ".opencode/agents/agent-red-team.md"
+    },
+    "blue-team": {
+      "description": "蓝队防守专家agent，负责接收问题报告、使用Skills修复、沉淀经验直到达成获胜条件",
+      "prompt": ".opencode/agents/agent-blue-team.md"
     }
   }
 }

@@ -17,6 +17,8 @@ export interface Coupon {
   isExchangeable: boolean
   exchangeLimit: number
   exchangedCount: number
+  // 运费券字段
+  shippingLimit?: number
   createdAt: string
   updatedAt: string
 }
@@ -30,22 +32,22 @@ export interface CouponParams {
 
 // 获取优惠券列表
 export const getCouponList = (params: CouponParams) => {
-  return request.get<{ list: Coupon[]; pagination: any }>('/api/coupons/admin/coupons', { params })
+  return request.get<{ list: Coupon[]; pagination: any }>('/coupons/admin/coupons', { params })
 }
 
 // 创建优惠券
 export const createCoupon = (data: Partial<Coupon>) => {
-  return request.post<Coupon>('/api/coupons/admin/coupons', data)
+  return request.post<Coupon>('/coupons/admin/coupons', data)
 }
 
 // 更新优惠券
 export const updateCoupon = (id: number, data: Partial<Coupon>) => {
-  return request.put<Coupon>(`/api/coupons/admin/coupons/${id}`, data)
+  return request.put<Coupon>(`/coupons/admin/coupons/${id}`, data)
 }
 
 // 删除优惠券
 export const deleteCoupon = (id: number) => {
-  return request.delete<void>(`/api/coupons/admin/coupons/${id}`)
+  return request.delete<void>(`/coupons/admin/coupons/${id}`)
 }
 
 // ==================== 积分管理 ====================
@@ -76,7 +78,7 @@ export const getPointsRecords = (params: PointsParams) => {
 
 // 获取用户积分余额
 export const getUserPointsBalance = (userId: number) => {
-  return request.get<{ balance: number }>(`/api/admin/points/${userId}/balance`)
+  return request.get<{ balance: number }>(`/admin/points/${userId}/balance`)
 }
 
 // ==================== 优惠券模板管理 ====================
@@ -109,7 +111,7 @@ export const getCouponTemplateList = (params: CouponTemplateParams) => {
 
 // 获取优惠券模板详情
 export const getCouponTemplateDetail = (id: number) => {
-  return request.get<CouponTemplate>(`/api/marketing/coupons/templates/${id}`)
+  return request.get<CouponTemplate>(`/marketing/coupons/templates/${id}`)
 }
 
 // 创建优惠券模板
@@ -119,12 +121,12 @@ export const createCouponTemplate = (data: Partial<CouponTemplate>) => {
 
 // 更新优惠券模板
 export const updateCouponTemplate = (id: number, data: Partial<CouponTemplate>) => {
-  return request.put<CouponTemplate>(`/api/marketing/coupons/templates/${id}`, data)
+  return request.put<CouponTemplate>(`/marketing/coupons/templates/${id}`, data)
 }
 
 // 删除优惠券模板
 export const deleteCouponTemplate = (id: number) => {
-  return request.delete<void>(`/api/marketing/coupons/templates/${id}`)
+  return request.delete<void>(`/marketing/coupons/templates/${id}`)
 }
 
 // 批量发放优惠券
@@ -166,7 +168,7 @@ export const getPromotionList = (params: PromotionParams) => {
 
 // 获取促销活动详情
 export const getPromotionDetail = (id: number) => {
-  return request.get<Promotion>(`/api/marketing/promotions/admin/detail/${id}`)
+  return request.get<Promotion>(`/marketing/promotions/admin/detail/${id}`)
 }
 
 // 创建促销活动
@@ -176,22 +178,22 @@ export const createPromotion = (data: Partial<Promotion>) => {
 
 // 更新促销活动
 export const updatePromotion = (id: number, data: Partial<Promotion>) => {
-  return request.put<Promotion>(`/api/marketing/promotions/admin/update/${id}`, data)
+  return request.put<Promotion>(`/marketing/promotions/admin/update/${id}`, data)
 }
 
 // 删除促销活动
 export const deletePromotion = (id: number) => {
-  return request.delete<void>(`/api/marketing/promotions/admin/delete/${id}`)
+  return request.delete<void>(`/marketing/promotions/admin/delete/${id}`)
 }
 
 // 添加活动商品
 export const addPromotionProducts = (id: number, productIds: number[]) => {
-  return request.post<any>(`/api/marketing/promotions/admin/${id}/products`, { productIds })
+  return request.post<any>(`/marketing/promotions/admin/${id}/products`, { productIds })
 }
 
 // 移除活动商品
 export const removePromotionProduct = (id: number, productId: number) => {
-  return request.delete<void>(`/api/marketing/promotions/admin/${id}/products/${productId}`)
+  return request.delete<void>(`/marketing/promotions/admin/${id}/products/${productId}`)
 }
 
 // 获取活动统计
@@ -225,7 +227,7 @@ export const getPointsRuleList = (params: PointsRuleParams) => {
 
 // 获取积分规则详情
 export const getPointsRuleDetail = (id: number) => {
-  return request.get<PointsRule>(`/api/marketing/points/rules/${id}`)
+  return request.get<PointsRule>(`/marketing/points/rules/${id}`)
 }
 
 // 创建积分规则
@@ -235,22 +237,22 @@ export const createPointsRule = (data: Partial<PointsRule>) => {
 
 // 更新积分规则
 export const updatePointsRule = (id: number, data: Partial<PointsRule>) => {
-  return request.put<PointsRule>(`/api/marketing/points/rules/${id}`, data)
+  return request.put<PointsRule>(`/marketing/points/rules/${id}`, data)
 }
 
 // 删除积分规则
 export const deletePointsRule = (id: number) => {
-  return request.delete<void>(`/api/marketing/points/rules/${id}`)
+  return request.delete<void>(`/marketing/points/rules/${id}`)
 }
 
 // 获取用户积分信息
 export const getUserPointsInfo = (userId: number) => {
-  return request.get<any>(`/api/marketing/points/users/${userId}`)
+  return request.get<any>(`/marketing/points/users/${userId}`)
 }
 
 // 获取用户积分流水
 export const getUserPointsRecords = (userId: number, params?: { page?: number; pageSize?: number; type?: string; changeType?: string }) => {
-  return request.get<any>(`/api/marketing/points/users/${userId}/records`, { params })
+  return request.get<any>(`/marketing/points/users/${userId}/records`, { params })
 }
 
 // 手动发放积分

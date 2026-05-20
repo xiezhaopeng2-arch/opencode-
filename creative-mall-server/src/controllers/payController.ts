@@ -1,6 +1,7 @@
 import { Context } from 'koa';
 import { payService } from '../services/payService';
 import { paymentService } from '../services/paymentService';
+import { success, fail } from '../utils/response';
 
 interface CreatePaymentBody {
   orderId: number;
@@ -38,12 +39,7 @@ export const payController = {
         data: result,
       };
     } catch (error) {
-      console.error('创建支付订单失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '创建支付订单失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '创建支付订单失败', 500);
     }
   },
 
@@ -71,12 +67,7 @@ export const payController = {
         data: result,
       };
     } catch (error) {
-      console.error('查询支付状态失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '查询支付状态失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '查询支付状态失败', 500);
     }
   },
 
@@ -85,7 +76,7 @@ export const payController = {
    */
   async notify(ctx: Context) {
     try {
-      const notifyData = ctx.request.body;
+      const notifyData = ctx.request.body as Record<string, unknown>;
       
       const result = await payService.handleWechatNotify(notifyData);
       
@@ -134,12 +125,7 @@ export const payController = {
         data: result,
       };
     } catch (error) {
-      console.error('申请退款失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '申请退款失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '申请退款失败', 500);
     }
   },
 
@@ -167,12 +153,7 @@ export const payController = {
         data: result,
       };
     } catch (error) {
-      console.error('获取支付状态失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '获取支付状态失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '获取支付状态失败', 500);
     }
   },
 
@@ -202,12 +183,7 @@ export const payController = {
         },
       };
     } catch (error) {
-      console.error('获取支付倒计时失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '获取支付倒计时失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '获取支付倒计时失败', 500);
     }
   },
 
@@ -237,12 +213,7 @@ export const payController = {
         },
       };
     } catch (error) {
-      console.error('检查支付超时失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '检查支付超时失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '检查支付超时失败', 500);
     }
   },
 
@@ -270,12 +241,7 @@ export const payController = {
         data: result,
       };
     } catch (error) {
-      console.error('同步支付状态失败:', error);
-      ctx.status = 500;
-      ctx.body = {
-        code: 500,
-        message: error.message || '同步支付状态失败',
-      };
+      fail(ctx, error instanceof Error ? error.message : '同步支付状态失败', 500);
     }
   },
 };

@@ -10,6 +10,8 @@ import adminOrderRoutes from './adminOrders';
 import adminUserRoutes from './adminUsers';
 import adminReviewRoutes from './adminReviews';
 import adminPointsRoutes from './adminPoints';
+import adminCategoryRoutes from './adminCategories';
+import adminBannerRoutes from './adminBanners';
 import userRoutes from './user';
 import cartRoutes from './cart';
 import orderRoutes from './order';
@@ -24,6 +26,16 @@ import reviewRoutes from './review';
 import payRoutes from './pay';
 import orderTimeoutRoutes from './orderTimeout';
 import productUploadRoutes from './productUpload';
+import customerServiceRoutes from './customerService';
+import adminCustomerServiceRoutes from './adminCustomerService';
+import collectionRoutes from './collection';
+import footprintRoutes from './footprint';
+import messageRoutes from './message';
+import cardRoutes from './card';
+import adminCardRoutes from './adminCards';
+import adminManageRoutes from './adminManage';
+import adminSkusRoutes from './adminSkus';
+import adminMemberLevelRoutes from './adminMemberLevels';
 
 const router = new Router();
 
@@ -55,6 +67,12 @@ router.use('/api/admin/reviews', adminReviewRoutes.routes(), adminReviewRoutes.a
 
 // Admin points routes - /api/admin/points
 router.use('/api/admin/points', adminPointsRoutes.routes(), adminPointsRoutes.allowedMethods());
+
+// Admin category routes - /api/admin/categories
+router.use('/api/admin/categories', adminCategoryRoutes.routes(), adminCategoryRoutes.allowedMethods());
+
+// Admin banner routes - /api/admin/banners
+router.use('/api/admin/banners', adminBannerRoutes.routes(), adminBannerRoutes.allowedMethods());
 
 // User routes - /api/user/*
 router.use('/api/user', userRoutes.routes(), userRoutes.allowedMethods());
@@ -97,5 +115,35 @@ router.use('/api/pay', payRoutes.routes(), payRoutes.allowedMethods());
 
 // Order timeout routes - /api/admin/orders/timeout/*
 router.use(orderTimeoutRoutes.routes(), orderTimeoutRoutes.allowedMethods());
+
+// Customer service routes - /api/customer-service/*
+router.use('/api', customerServiceRoutes.routes(), customerServiceRoutes.allowedMethods());
+
+// Admin customer service routes - /api/admin/*
+router.use('/api/admin', adminCustomerServiceRoutes.routes(), adminCustomerServiceRoutes.allowedMethods());
+
+// Collection routes - /api/collection/*
+router.use('/api/collection', collectionRoutes.routes(), collectionRoutes.allowedMethods());
+
+// Footprint routes - /api/footprint/*
+router.use('/api/footprint', footprintRoutes.routes(), footprintRoutes.allowedMethods());
+
+// Message routes - /api/user/*
+router.use('/api/user', messageRoutes.routes(), messageRoutes.allowedMethods());
+
+// Card routes - /api/cards/*
+router.use('/api/cards', cardRoutes.routes(), cardRoutes.allowedMethods());
+
+// Admin card routes - /api/admin/cards/*
+router.use('/api/admin/cards', adminCardRoutes.routes(), adminCardRoutes.allowedMethods());
+
+// Admin manage routes - /api/admin/system/*
+router.use(adminManageRoutes.routes(), adminManageRoutes.allowedMethods());
+
+// Admin SKU routes - /api/admin/products/:productId/skus
+router.use(adminSkusRoutes.routes(), adminSkusRoutes.allowedMethods());
+
+// Admin member level routes - /api/admin/members/*
+router.use(adminMemberLevelRoutes.routes(), adminMemberLevelRoutes.allowedMethods());
 
 export default router;

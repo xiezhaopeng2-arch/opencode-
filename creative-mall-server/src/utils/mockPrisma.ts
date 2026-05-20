@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+
 import { MockPrismaClient, createTypedMockPrisma, clearTypedMocks, resetTypedMocks, PartialModel } from '../types/prisma-mock';
 
 // Prisma mock 工具函数

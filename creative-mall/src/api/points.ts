@@ -30,6 +30,6 @@ export function getPointsBalance() {
 /**
  * 获取积分流水（分页）
  */
-export function getPointsRecords(params: { page: number; pageSize: number; changeType?: string }) {
+export function getPointsRecords(params: { page: number; pageSize: number; changeType?: string; keyword?: string }) {
   return get<PointsRecordsResponse>('/api/points/records', params, { showLoading: false })
 }

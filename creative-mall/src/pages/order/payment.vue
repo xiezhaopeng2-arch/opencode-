@@ -37,7 +37,7 @@
         </view>
         <view class="amount-row total">
           <text class="amount-label">实付金额</text>
-          <text class="amount-value total">¥{{ order.finalAmount.toFixed(2) }}</text>
+          <text class="amount-value total">¥{{ displayAmount.toFixed(2) }}</text>
         </view>
       </view>
     </view>
@@ -59,6 +59,53 @@
             <view class="radio-inner" v-if="selectedMethod === 'wechat'"></view>
           </view>
         </view>
+
+        <!-- 储值卡支付 -->
+        <view class="method-item" :class="{ active: selectedMethod === 'card' }" @click="selectMethod('card')">
+          <view class="method-icon card"></view>
+          <view class="method-info">
+            <text class="method-name">储值卡支付</text>
+            <text class="method-desc" v-if="selectedCard">
+              已选：{{ maskCardNo(selectedCard.cardNo) }}（余额 ¥{{ Number(selectedCard.balance).toFixed(2) }}）
+            </text>
+            <text class="method-desc" v-else>使用储值卡余额支付</text>
+          </view>
+          <view class="method-radio">
+            <view class="radio-inner" v-if="selectedMethod === 'card'"></view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 选择储值卡 -->
+      <view class="card-selector" v-if="selectedMethod === 'card'">
+        <view class="selector-title">选择要使用的储值卡</view>
+        <view class="card-options" v-if="userCards.length > 0">
+          <view
+            class="card-option"
+            v-for="card in userCards"
+            :key="card.id"
+            :class="{ selected: selectedCardId === card.id }"
+            @click="selectCard(card)"
+          >
+            <view class="card-option-bg">
+              <text class="card-option-no">{{ maskCardNo(card.cardNo) }}</text>
+              <text class="card-option-balance">¥{{ Number(card.balance).toFixed(2) }}</text>
+              <view class="card-option-check" v-if="selectedCardId === card.id">✓</view>
+            </view>
+          </view>
+        </view>
+        <view class="no-cards" v-else>
+          <text>暂无可用储值卡</text>
+          <text class="go-bind" @click="goBindCard">去绑定 ></text>
+        </view>
+
+        <!-- 余额不足提示 -->
+        <view class="card-insufficient" v-if="selectedCard && cardVerifyResult && cardVerifyResult.needOtherPayment && cardVerifyResult.valid">
+          <text class="insufficient-text">
+            储值卡余额不足，可抵扣 ¥{{ cardVerifyResult.availableAmount.toFixed(2) }}，
+            剩余 ¥{{ cardVerifyResult.otherAmount.toFixed(2) }} 需使用微信支付
+          </text>
+        </view>
       </view>
     </view>
     
@@ -73,7 +120,7 @@
       <view class="payment-total">
         <text class="total-label">合计：</text>
         <text class="total-symbol">¥</text>
-        <text class="total-value">{{ order.finalAmount.toFixed(2) }}</text>
+        <text class="total-value">{{ displayAmount.toFixed(2) }}</text>
       </view>
       <button class="payment-btn" :disabled="isPaying" @click="handlePay">
         <text v-if="isPaying">支付中...</text>
@@ -92,9 +139,10 @@
 </template>
 
 <script>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { payApi } from '@/api/pay';
 import { orderApi } from '@/api/order';
+import { cardApi } from '@/api/card';
 
 export default {
   name: 'PaymentPage',
@@ -106,13 +154,27 @@ export default {
       totalAmount: 0,
       freightAmount: 0,
       discountAmount: 0,
-      finalAmount: 0,
+      payAmount: 0,
     });
     const selectedMethod = ref('wechat');
     const countdown = ref(0);
     const isPaying = ref(false);
     const isLoading = ref(true);
     let countdownTimer = null;
+
+    // 卡券支付相关
+    const userCards = ref([]);
+    const selectedCardId = ref(0);
+    const selectedCard = ref(null);
+    const cardVerifyResult = ref(null);
+
+    const displayAmount = computed(() => {
+      const amt = Number(order.value.payAmount) || 0;
+      if (selectedMethod.value === 'card' && cardVerifyResult.value && cardVerifyResult.value.needOtherPayment) {
+        return cardVerifyResult.value.otherAmount;
+      }
+      return amt;
+    });
     
     // 获取订单详情
     const fetchOrderDetail = async () => {
@@ -121,20 +183,13 @@ export default {
         const res = await orderApi.getDetail(orderId.value);
         if (res.code === 0) {
           order.value = res.data;
-          // 获取支付倒计时
           await fetchCountdown();
         } else {
-          uni.showToast({
-            title: res.message || '获取订单详情失败',
-            icon: 'none',
-          });
+          uni.showToast({ title: res.message || '获取订单详情失败', icon: 'none' });
         }
       } catch (error) {
         console.error('获取订单详情失败:', error);
-        uni.showToast({
-          title: '获取订单详情失败',
-          icon: 'none',
-        });
+        uni.showToast({ title: '获取订单详情失败', icon: 'none' });
       } finally {
         isLoading.value = false;
       }
@@ -152,27 +207,28 @@ export default {
         console.error('获取支付倒计时失败:', error);
       }
     };
+
+    // 获取用户卡券
+    const fetchCards = async () => {
+      try {
+        const data = await cardApi.getList();
+        userCards.value = (data.cards || []).filter(c => c.status === 'active');
+      } catch (e) {
+        console.error('获取卡券列表失败:', e);
+      }
+    };
     
     // 启动倒计时定时器
     const startCountdownTimer = () => {
-      if (countdownTimer) {
-        clearInterval(countdownTimer);
-      }
-      
+      if (countdownTimer) clearInterval(countdownTimer);
       countdownTimer = setInterval(() => {
         if (countdown.value > 0) {
           countdown.value--;
         } else {
           clearInterval(countdownTimer);
-          // 支付超时，跳转到订单列表
-          uni.showToast({
-            title: '支付已超时',
-            icon: 'none',
-          });
+          uni.showToast({ title: '支付已超时', icon: 'none' });
           setTimeout(() => {
-            uni.redirectTo({
-              url: '/pages/order/list',
-            });
+            uni.redirectTo({ url: '/pages/order/list' });
           }, 1500);
         }
       }, 1000);
@@ -181,6 +237,33 @@ export default {
     // 选择支付方式
     const selectMethod = (method) => {
       selectedMethod.value = method;
+      if (method === 'card') {
+        fetchCards();
+      }
+    };
+
+    // 选择卡券
+    const selectCard = async (card) => {
+      selectedCardId.value = card.id;
+      selectedCard.value = card;
+      // 验证该卡券是否可用于此订单
+      try {
+        const res = await payApi.cardVerify(orderId.value, card.id);
+        if (res.code === 0) {
+          cardVerifyResult.value = res.data;
+        }
+      } catch (e) {
+        cardVerifyResult.value = { valid: false, message: '验证失败' };
+      }
+    };
+
+    const maskCardNo = (cardNo) => {
+      if (cardNo.length > 8) return cardNo.slice(0, 4) + '****' + cardNo.slice(-4);
+      return cardNo;
+    };
+
+    const goBindCard = () => {
+      uni.navigateTo({ url: '/pages/card/bind' });
     };
     
     // 格式化倒计时
@@ -196,45 +279,69 @@ export default {
       
       try {
         isPaying.value = true;
-        
-        // 创建支付订单
-        const res = await payApi.create(orderId.value);
-        if (res.code === 0) {
-          // 调用微信支付
-          const payParams = res.data;
-          
-          uni.requestPayment({
-            provider: 'wxpay',
-            orderInfo: payParams,
-            success: (payRes) => {
-              console.log('支付成功:', payRes);
-              // 查询支付状态
-              queryPaymentStatus();
-            },
-            fail: (payErr) => {
-              console.error('支付失败:', payErr);
-              if (payErr.errMsg !== 'requestPayment:fail cancel') {
-                uni.showToast({
-                  title: '支付失败',
-                  icon: 'none',
-                });
-              }
-              isPaying.value = false;
-            },
-          });
+
+        if (selectedMethod.value === 'card') {
+          // 储值卡支付
+          await handleCardPay();
         } else {
-          uni.showToast({
-            title: res.message || '创建支付订单失败',
-            icon: 'none',
-          });
-          isPaying.value = false;
+          // 微信支付（保留原逻辑）
+          await handleWechatPay();
         }
       } catch (error) {
         console.error('支付失败:', error);
-        uni.showToast({
-          title: '支付失败',
-          icon: 'none',
-        });
+        uni.showToast({ title: '支付失败', icon: 'none' });
+        isPaying.value = false;
+      }
+    };
+
+    // 储值卡支付
+    const handleCardPay = async () => {
+      if (!selectedCardId.value) {
+        uni.showToast({ title: '请选择储值卡', icon: 'none' });
+        isPaying.value = false;
+        return;
+      }
+
+      try {
+        const res = await payApi.cardPay(orderId.value, selectedCardId.value);
+        if (res.code === 0) {
+          const result = res.data;
+          if (result.isFullPayment) {
+            // 全额支付成功
+            uni.redirectTo({
+              url: `/pages/order/pay-result?orderId=${orderId.value}&status=success`,
+            });
+          } else if (result.remainingAmount > 0) {
+            // 部分支付，剩余用微信支付
+            uni.showToast({ title: `卡券已抵扣，还需支付 ¥${result.remainingAmount.toFixed(2)}`, icon: 'none', duration: 2000 });
+            // 切换到微信支付继续完成
+            selectedMethod.value = 'wechat';
+            isPaying.value = false;
+          }
+        } else {
+          uni.showToast({ title: res.message || '储值卡支付失败', icon: 'none' });
+          isPaying.value = false;
+        }
+      } catch (error) {
+        console.error('储值卡支付失败:', error);
+        uni.showToast({ title: error.message || '储值卡支付失败', icon: 'none' });
+        isPaying.value = false;
+      }
+    };
+
+    // 微信支付（模拟支付）
+    const handleWechatPay = async () => {
+      try {
+        await orderApi.payOrder(parseInt(orderId.value));
+        uni.showToast({ title: '支付成功', icon: 'success' });
+        setTimeout(() => {
+          uni.redirectTo({
+            url: `/pages/order/pay-result?orderId=${orderId.value}&status=success`,
+          });
+        }, 1000);
+      } catch (error) {
+        console.error('支付失败:', error);
+        uni.showToast({ title: '支付失败', icon: 'none' });
         isPaying.value = false;
       }
     };
@@ -245,21 +352,14 @@ export default {
         const res = await payApi.query(orderId.value);
         if (res.code === 0) {
           const status = res.data.paymentStatus;
-          
           if (status === 'SUCCESS') {
-            // 支付成功，跳转到支付结果页面
             uni.redirectTo({
               url: `/pages/order/pay-result?orderId=${orderId.value}&status=success`,
             });
           } else if (status === 'FAILED') {
-            // 支付失败
-            uni.showToast({
-              title: '支付失败',
-              icon: 'none',
-            });
+            uni.showToast({ title: '支付失败', icon: 'none' });
             isPaying.value = false;
           } else {
-            // 支付中，继续查询
             setTimeout(queryPaymentStatus, 2000);
           }
         }
@@ -270,37 +370,39 @@ export default {
     };
     
     onMounted(() => {
-      // 获取订单ID
       const pages = getCurrentPages();
       const currentPage = pages[pages.length - 1];
       orderId.value = currentPage.$route.query.orderId;
       
       if (orderId.value) {
         fetchOrderDetail();
+        fetchCards();
       } else {
-        uni.showToast({
-          title: '订单ID不存在',
-          icon: 'none',
-        });
-        setTimeout(() => {
-          uni.navigateBack();
-        }, 1500);
+        uni.showToast({ title: '订单ID不存在', icon: 'none' });
+        setTimeout(() => uni.navigateBack(), 1500);
       }
     });
     
     onUnmounted(() => {
-      if (countdownTimer) {
-        clearInterval(countdownTimer);
-      }
+      if (countdownTimer) clearInterval(countdownTimer);
     });
     
     return {
       order,
+      orderId,
       selectedMethod,
       countdown,
       isPaying,
       isLoading,
+      userCards,
+      selectedCardId,
+      selectedCard,
+      cardVerifyResult,
+      displayAmount,
       selectMethod,
+      selectCard,
+      maskCardNo,
+      goBindCard,
       formatCountdown,
       handlePay,
     };
@@ -346,9 +448,7 @@ export default {
       display: flex;
       margin-bottom: 20rpx;
       
-      &:last-child {
-        margin-bottom: 0;
-      }
+      &:last-child { margin-bottom: 0; }
       
       .item-image {
         width: 120rpx;
@@ -378,22 +478,9 @@ export default {
         .item-price {
           margin-top: 10rpx;
           
-          .price-symbol {
-            font-size: 24rpx;
-            color: #e54d42;
-          }
-          
-          .price-value {
-            font-size: 32rpx;
-            color: #e54d42;
-            font-weight: bold;
-          }
-          
-          .item-quantity {
-            font-size: 24rpx;
-            color: #999;
-            margin-left: 20rpx;
-          }
+          .price-symbol { font-size: 24rpx; color: #e54d42; }
+          .price-value { font-size: 32rpx; color: #e54d42; font-weight: bold; }
+          .item-quantity { font-size: 24rpx; color: #999; margin-left: 20rpx; }
         }
       }
     }
@@ -409,28 +496,16 @@ export default {
       align-items: center;
       margin-bottom: 15rpx;
       
-      &:last-child {
-        margin-bottom: 0;
-      }
+      &:last-child { margin-bottom: 0; }
       
-      .amount-label {
-        font-size: 28rpx;
-        color: #666;
-      }
+      .amount-label { font-size: 28rpx; color: #666; }
       
       .amount-value {
         font-size: 28rpx;
         color: #333;
         
-        &.discount {
-          color: #e54d42;
-        }
-        
-        &.total {
-          font-size: 36rpx;
-          font-weight: bold;
-          color: #e54d42;
-        }
+        &.discount { color: #e54d42; }
+        &.total { font-size: 36rpx; font-weight: bold; color: #e54d42; }
       }
       
       &.total {
@@ -467,14 +542,8 @@ export default {
       border-radius: 12rpx;
       margin-bottom: 20rpx;
       
-      &.active {
-        border-color: #e54d42;
-        background-color: #fff5f5;
-      }
-      
-      &:last-child {
-        margin-bottom: 0;
-      }
+      &.active { border-color: #e54d42; background-color: #fff5f5; }
+      &:last-child { margin-bottom: 0; }
       
       .method-icon {
         width: 60rpx;
@@ -482,25 +551,15 @@ export default {
         border-radius: 8rpx;
         margin-right: 20rpx;
         
-        &.wechat {
-          background: linear-gradient(135deg, #07c160, #06ad56);
-        }
+        &.wechat { background: linear-gradient(135deg, #07c160, #06ad56); }
+        &.card { background: linear-gradient(135deg, #667eea, #764ba2); }
       }
       
       .method-info {
         flex: 1;
         
-        .method-name {
-          font-size: 28rpx;
-          color: #333;
-          font-weight: bold;
-        }
-        
-        .method-desc {
-          font-size: 24rpx;
-          color: #999;
-          margin-top: 5rpx;
-        }
+        .method-name { font-size: 28rpx; color: #333; font-weight: bold; }
+        .method-desc { font-size: 24rpx; color: #999; margin-top: 5rpx; }
       }
       
       .method-radio {
@@ -523,6 +582,82 @@ export default {
   }
 }
 
+.card-selector {
+  margin-top: 20rpx;
+
+  .selector-title { font-size: 26rpx; color: #666; margin-bottom: 16rpx; }
+
+  .card-options {
+    display: flex;
+    gap: 16rpx;
+    flex-wrap: wrap;
+
+    .card-option {
+      width: calc(50% - 8rpx);
+
+      .card-option-bg {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        border-radius: 12rpx;
+        padding: 24rpx 20rpx;
+        color: #fff;
+        position: relative;
+        border: 3rpx solid transparent;
+
+        &.selected { border-color: #fff; }
+
+        .card-option-no {
+          font-size: 24rpx;
+          opacity: 0.9;
+          display: block;
+          margin-bottom: 10rpx;
+        }
+
+        .card-option-balance {
+          font-size: 36rpx;
+          font-weight: bold;
+        }
+
+        .card-option-check {
+          position: absolute;
+          top: 10rpx;
+          right: 14rpx;
+          width: 36rpx;
+          height: 36rpx;
+          background: rgba(255,255,255,0.3);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 22rpx;
+        }
+      }
+
+      &.selected .card-option-bg {
+        border-color: #fff;
+        box-shadow: 0 0 12rpx rgba(102,126,234,0.5);
+      }
+    }
+  }
+
+  .no-cards {
+    padding: 30rpx;
+    text-align: center;
+    font-size: 26rpx;
+    color: #999;
+
+    .go-bind { color: #e54d42; margin-left: 10rpx; }
+  }
+
+  .card-insufficient {
+    margin-top: 16rpx;
+    padding: 16rpx 20rpx;
+    background: #fff3e0;
+    border-radius: 8rpx;
+
+    .insufficient-text { font-size: 24rpx; color: #e65100; }
+  }
+}
+
 .payment-countdown {
   background-color: #fff;
   margin: 20rpx;
@@ -530,17 +665,8 @@ export default {
   padding: 30rpx;
   text-align: center;
   
-  .countdown-text {
-    font-size: 28rpx;
-    color: #666;
-  }
-  
-  .countdown-time {
-    font-size: 36rpx;
-    color: #e54d42;
-    font-weight: bold;
-    margin-left: 10rpx;
-  }
+  .countdown-text { font-size: 28rpx; color: #666; }
+  .countdown-time { font-size: 36rpx; color: #e54d42; font-weight: bold; margin-left: 10rpx; }
 }
 
 .payment-footer {
@@ -557,21 +683,9 @@ export default {
   justify-content: space-between;
   
   .payment-total {
-    .total-label {
-      font-size: 28rpx;
-      color: #666;
-    }
-    
-    .total-symbol {
-      font-size: 28rpx;
-      color: #e54d42;
-    }
-    
-    .total-value {
-      font-size: 40rpx;
-      color: #e54d42;
-      font-weight: bold;
-    }
+    .total-label { font-size: 28rpx; color: #666; }
+    .total-symbol { font-size: 28rpx; color: #e54d42; }
+    .total-value { font-size: 40rpx; color: #e54d42; font-weight: bold; }
   }
   
   .payment-btn {
@@ -617,10 +731,7 @@ export default {
       margin: 0 auto 20rpx;
     }
     
-    .loading-text {
-      font-size: 28rpx;
-      color: #666;
-    }
+    .loading-text { font-size: 28rpx; color: #666; }
   }
 }
 

@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 // Prisma mock 类型定义
 // 为 Jest mock 提供完整的类型支持
@@ -401,7 +401,7 @@ export function clearTypedMocks(mockPrisma: MockPrismaClient): void {
     if (typeof model === 'object' && model !== null) {
       Object.values(model).forEach(method => {
         if (typeof method === 'function' && 'mockClear' in method) {
-          (method as jest.MockedFunction<any>).mockClear();
+          (method).mockClear();
         }
       });
     }
@@ -414,7 +414,7 @@ export function resetTypedMocks(mockPrisma: MockPrismaClient): void {
     if (typeof model === 'object' && model !== null) {
       Object.values(model).forEach(method => {
         if (typeof method === 'function' && 'mockReset' in method) {
-          (method as jest.MockedFunction<any>).mockReset();
+          (method).mockReset();
         }
       });
     }

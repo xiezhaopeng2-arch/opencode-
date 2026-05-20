@@ -2,11 +2,12 @@ import { reviewService } from '../src/services/reviewService';
 import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
 import { MockPrismaClient } from '../src/types/prisma-mock';
 
-// 使用类型安全的 Prisma mock
-const mockPrisma: MockPrismaClient = createPrismaMock();
+// Prisma mock - 通过 globalThis 绕过 jest.mock 提升限制
+(globalThis as any).__mockPrisma = createPrismaMock();
+const mockPrisma: MockPrismaClient = (globalThis as any).__mockPrisma;
 
 jest.mock('../src/utils/prisma', () => ({
-  prisma: mockPrisma,
+  prisma: (globalThis as any).__mockPrisma,
 }));
 
 describe('reviewService', () => {

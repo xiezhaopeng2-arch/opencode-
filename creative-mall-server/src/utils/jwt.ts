@@ -1,6 +1,5 @@
 ﻿import jwt from 'jsonwebtoken';
 import { config } from '../config';
-import { prisma } from '../utils/prisma';
 
 export interface UserTokenPayload {
   userId: number;

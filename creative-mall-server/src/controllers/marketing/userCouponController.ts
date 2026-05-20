@@ -1,5 +1,6 @@
 import { Context } from 'koa';
 import { prisma } from '../../utils/prisma';
+import { Prisma } from '@prisma/client';
 import { success, fail } from '../../utils/response';
 
 // 获取用户可用优惠券列表
@@ -342,7 +343,7 @@ export const getUserCoupons = async (ctx: Context) => {
     const skip = (Number(page) - 1) * Number(pageSize);
     const take = Number(pageSize);
 
-    const where: any = {};
+    const where: Prisma.UserCouponWhereInput = {};
     if (status) {
       where.status = status;
     }

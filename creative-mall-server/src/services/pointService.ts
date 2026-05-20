@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 
 // 积分单笔订单上限
@@ -7,6 +8,7 @@ export interface PointsRecordQuery {
   page: number;
   pageSize: number;
   changeType?: string;
+  keyword?: string;
 }
 
 export const pointService = {
@@ -25,9 +27,13 @@ export const pointService = {
    * 获取积分流水（分页）
    */
   async getRecords(userId: number, query: PointsRecordQuery) {
-    const where: any = { userId };
+    const where: Prisma.PointsRecordWhereInput = { userId };
     if (query.changeType) {
       where.changeType = query.changeType;
+    }
+    // 关键词搜索：匹配 remark 字段
+    if (query.keyword) {
+      where.remark = { contains: query.keyword };
     }
 
     const [list, total] = await Promise.all([
@@ -208,7 +214,7 @@ export const pointService = {
         });
 
         // 生成优惠券码
-        const couponCode = `CPN${Date.now()}${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+        const _couponCode = `CPN${Date.now()}${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
 
         // 创建用户优惠券
         const userCoupon = await tx.userCoupon.create({
@@ -355,7 +361,7 @@ export const pointService = {
    * 获取所有用户积分流水（管理员）
    */
   async getAllRecords(query: { page: number; pageSize: number; changeType?: string; userId?: number }) {
-    const where: any = {};
+    const where: Prisma.PointsRecordWhereInput = {};
     if (query.changeType) {
       where.changeType = query.changeType;
     }
@@ -429,7 +435,7 @@ export const pointService = {
    * 获取积分统计（管理员）
    */
   async getStats(params: { startDate?: string; endDate?: string }) {
-    const where: any = {};
+    const where: Prisma.PointsRecordWhereInput = {};
     if (params.startDate || params.endDate) {
       where.createdAt = {};
       if (params.startDate) where.createdAt.gte = new Date(params.startDate);

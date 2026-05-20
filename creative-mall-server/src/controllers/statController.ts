@@ -99,6 +99,48 @@ export const statController = {
   },
 
   /**
+   * GET /api/stats/sales/detail
+   * 获取销售详情（支持日期筛选，默认全部）
+   */
+  async getSalesDetail(ctx: Context) {
+    try {
+      const { date, startDate, endDate, granularity = 'day', page = 1, pageSize = 20 } = ctx.query;
+      
+      let queryStartDate: Date | undefined;
+      let queryEndDate: Date | undefined;
+      
+      if (date) {
+        // 单个日期筛选
+        queryStartDate = new Date(date as string);
+        queryStartDate.setHours(0, 0, 0, 0);
+        queryEndDate = new Date(date as string);
+        queryEndDate.setHours(23, 59, 59, 999);
+      } else if (startDate && endDate) {
+        // 日期范围筛选
+        queryStartDate = new Date(startDate as string);
+        queryStartDate.setHours(0, 0, 0, 0);
+        queryEndDate = new Date(endDate as string);
+        queryEndDate.setHours(23, 59, 59, 999);
+      }
+      
+      const validGranularities = ['hour', 'day', 'month'];
+      const gran = validGranularities.includes(granularity as string) ? granularity as 'hour' | 'day' | 'month' : 'day';
+      
+      const result = await statService.getSalesDetail(
+        queryStartDate,
+        queryEndDate,
+        gran,
+        Number(page),
+        Number(pageSize)
+      );
+      success(ctx, result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '获取销售详情失败';
+      fail(ctx, message, 500);
+    }
+  },
+
+  /**
    * POST /api/stats/calculate
    * 手动触发统计计算（管理员操作）
    */

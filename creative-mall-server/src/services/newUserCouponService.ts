@@ -1,3 +1,4 @@
+import { CouponTemplate } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { generateCouponCode } from '../utils/couponUtils';
 
@@ -61,7 +62,7 @@ export class NewUserCouponService {
    * @param template 优惠券模板
    * @returns 发放的优惠券信息
    */
-  private async issueCouponToUser(userId: number, template: any) {
+  private async issueCouponToUser(userId: number, template: CouponTemplate) {
     // 生成唯一优惠券码
     const code = generateCouponCode();
 

@@ -1,0 +1,56 @@
+slug: cms-management-pages
+date: 2026-05-12
+title: CMS管理页面
+status: implemented
+version: 1.0
+created: 2026-05-12
+
+checklist:
+  - section: 后端API
+    items:
+      - [x] 扩展分类服务（categoryService.ts）
+      - [x] 扩展轮播服务（bannerService.ts）
+      - [x] 创建管理员分类路由（adminCategories.ts）
+      - [x] 创建管理员轮播路由（adminBanners.ts）
+      - [x] 注册新路由到 routes/index.ts
+      - [x] 扩展现有退款审核 API（approveRefund/rejectRefund）
+
+  - section: 分类管理页面
+    items:
+      - [x] 创建 CMS API 模块（api/modules/category.ts）
+      - [x] 创建分类管理页面（category.vue）
+      - [x] 实现分类表格组件
+      - [x] 实现分类表单对话框（新增/编辑）
+      - [x] 实现分类状态切换
+      - [x] 实现分类搜索功能
+      - [x] 集成到CMS路由
+      - [x] 添加侧边栏菜单项
+
+  - section: 轮播管理页面
+    items:
+      - [x] 创建 CMS API 模块（api/modules/banner.ts）
+      - [x] 创建轮播管理页面（banner.vue）
+      - [x] 实现轮播图表格组件
+      - [x] 实现轮播图表单对话框
+      - [x] 实现图片上传/URL输入组件
+      - [x] 实现轮播图状态切换
+      - [x] 实现链接配置功能
+      - [x] 实现有效期设置
+      - [x] 集成到CMS路由
+      - [x] 添加侧边栏菜单项
+
+  - section: 售后管理页面
+    items:
+      - [x] 修复退款页面响应数据解包（listRes.data → listRes）
+      - [x] 更新退款审核 API（对接 approveRefund/rejectRefund）
+      - [x] 添加退款详情 API（getRefundDetail）
+      - [x] 扩展 CMS API 模块（order.ts 新增方法）
+      - [x] 添加侧边栏退款管理菜单项
+
+  - section: 集成验证
+    items:
+      - [x] 后端 TypeScript 编译通过（无新增错误）
+      - [x] CMS Vite 构建成功（dist 正常生成）
+      - [ ] 前后端集成测试（需运行时环境）
+      - [ ] 权限控制测试（需运行时环境）
+      - [ ] 用户验收测试

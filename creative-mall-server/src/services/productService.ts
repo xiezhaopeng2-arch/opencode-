@@ -323,7 +323,7 @@ export const productService = {
 
   async update(id: number, data: UpdateProductInput) {
     // 1. 更新商品基本信息
-    const product = await prisma.product.update({
+    const _product = await prisma.product.update({
       where: { id },
       data: {
         ...(data.name !== undefined && { name: data.name }),
@@ -356,7 +356,7 @@ export const productService = {
     });
   },
   
-  private async updateProductSkus(productId: number, skuData: SkuInput[]) {
+  async updateProductSkus(productId: number, skuData: SkuInput[]) {
     // 获取现有SKU
     const existingSkus = await prisma.productSku.findMany({
       where: { productId }

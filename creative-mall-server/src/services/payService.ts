@@ -1,7 +1,10 @@
 import { prisma } from '../utils/prisma';
-import { PaymentStatus } from '@prisma/client';
-import crypto from 'crypto';
+import { PaymentStatus, Payment, Prisma } from '@prisma/client';
+import { OrderStatus } from './stateMachine/orderStatusEnums';
+import * as crypto from 'crypto';
 import axios from 'axios';
+import * as https from 'https';
+import * as fs from 'fs';
 
 // 微信支付配置
 const WX_PAY_CONFIG = {
@@ -15,6 +18,9 @@ const WX_PAY_CONFIG = {
   orderQueryUrl: 'https://api.mch.weixin.qq.com/pay/orderquery',
   refundUrl: 'https://api.mch.weixin.qq.com/secapi/pay/refund',
 };
+
+// 订单超时配置（毫秒）
+const ORDER_TIMEOUT_MS = 30 * 60 * 1000;
 
 // 支付服务
 export const payService = {
@@ -42,7 +48,7 @@ export const payService = {
       const outTradeNo = order.orderNo;
       const totalFee = Math.round(order.finalAmount * 100); // 转换为分
       const body = `广西规划馆文创商城-订单${order.orderNo}`;
-      const expireTime = new Date(Date.now() + 30 * 60 * 1000); // 30分钟后过期
+      const expireTime = new Date(Date.now() + ORDER_TIMEOUT_MS); // 使用配置常量
 
       // 创建支付记录
       const payment = await prisma.payment.create({
@@ -204,7 +210,7 @@ export const payService = {
   /**
    * 处理微信支付回调
    */
-  async handleWechatNotify(notifyData: any) {
+  async handleWechatNotify(notifyData: Record<string, unknown>) {
     try {
       // 验证签名
       const sign = notifyData.sign;
@@ -215,9 +221,9 @@ export const payService = {
         throw new Error('签名验证失败');
       }
 
-      const outTradeNo = notifyData.out_trade_no;
-      const transactionId = notifyData.transaction_id;
-      const resultCode = notifyData.result_code;
+      const outTradeNo = notifyData.out_trade_no as string;
+      const transactionId = notifyData.transaction_id as string;
+      const resultCode = notifyData.result_code as string;
 
       // 查找订单
       const order = await prisma.order.findUnique({
@@ -225,16 +231,22 @@ export const payService = {
         include: { payment: true },
       });
 
-      if (!order || !order.payment) {
-        throw new Error('订单或支付记录不存在');
+      if (!order) {
+        throw new Error('订单不存在');
+      }
+
+      // 断言 order 包含 payment 关系
+      const orderWithPayment = order as typeof order & { payment: Payment | null };
+      if (!orderWithPayment.payment) {
+        throw new Error('支付记录不存在');
       }
 
       // 更新支付记录
       await prisma.payment.update({
-        where: { id: order.payment.id },
+        where: { id: orderWithPayment.payment.id },
         data: {
           transactionId,
-          notifyData,
+          notifyData: notifyData as unknown as Prisma.InputJsonValue,
           notifyTime: new Date(),
           status: resultCode === 'SUCCESS' ? PaymentStatus.SUCCESS : PaymentStatus.FAILED,
           payTime: resultCode === 'SUCCESS' ? new Date() : undefined,
@@ -248,7 +260,7 @@ export const payService = {
           paymentStatus: resultCode === 'SUCCESS' ? PaymentStatus.SUCCESS : PaymentStatus.FAILED,
           payTime: resultCode === 'SUCCESS' ? new Date() : undefined,
           payType: 1, // 微信支付
-          status: resultCode === 'SUCCESS' ? 2 : order.status, // 2表示待发货
+          status: resultCode === 'SUCCESS' ? OrderStatus.PENDING_SHIP : order.status, // 待发货
         },
       });
 
@@ -311,7 +323,7 @@ export const payService = {
           where: { id: order.id },
           data: {
             paymentStatus: PaymentStatus.REFUNDED,
-            status: 7, // 7表示已退款
+            status: OrderStatus.REFUNDED,
           },
         });
 
@@ -358,7 +370,7 @@ export const payService = {
           where: { id: payment.orderId },
           data: {
             paymentStatus: PaymentStatus.EXPIRED,
-            status: 5, // 5表示已取消
+            status: OrderStatus.CANCELLED,
           },
         });
 
@@ -383,7 +395,7 @@ export const payService = {
   },
 
   // 辅助方法：生成签名
-  generateSign(params: any): string {
+  generateSign(params: Record<string, string | number | boolean>): string {
     const sortedKeys = Object.keys(params).sort();
     let signStr = '';
     for (const key of sortedKeys) {
@@ -405,7 +417,7 @@ export const payService = {
   },
 
   // 辅助方法：调用微信支付API
-  async callWechatAPI(url: string, params: any, useCert: boolean = false): Promise<any> {
+  async callWechatAPI(url: string, params: Record<string, unknown>, useCert: boolean = false): Promise<Record<string, string>> {
     try {
       const xmlData = this.buildXML(params);
       
@@ -413,9 +425,9 @@ export const payService = {
         headers: {
           'Content-Type': 'application/xml',
         },
-        httpsAgent: useCert ? new (require('https').Agent)({
-          cert: require('fs').readFileSync(WX_PAY_CONFIG.certPath),
-          key: require('fs').readFileSync(WX_PAY_CONFIG.keyPath),
+        httpsAgent: useCert ? new https.Agent({
+          cert: fs.readFileSync(WX_PAY_CONFIG.certPath),
+          key: fs.readFileSync(WX_PAY_CONFIG.keyPath),
         }) : undefined,
       });
 
@@ -427,7 +439,7 @@ export const payService = {
   },
 
   // 辅助方法：构建XML
-  buildXML(params: any): string {
+  buildXML(params: Record<string, unknown>): string {
     let xml = '<xml>';
     for (const key in params) {
       if (params[key] !== undefined) {
@@ -439,8 +451,8 @@ export const payService = {
   },
 
   // 辅助方法：解析XML
-  parseXML(xml: string): any {
-    const result: any = {};
+  parseXML(xml: string): Record<string, string> {
+    const result: Record<string, string> = {};
     const regex = /<(\w+)><!\[CDATA\[(.*?)\]\]><\/\1>/g;
     let match;
     

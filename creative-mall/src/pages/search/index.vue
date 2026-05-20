@@ -1,70 +1,79 @@
 <template>
   <view class="search-page">
-    <!-- 固定顶部搜索�?-->
+    <!-- 搜索栏 -->
     <view class="search-bar">
-      <input 
-        type="text" 
-        placeholder="请输入商品关键词" 
-        v-model="keyword"
-        @keyup.enter="onSearch"
-        clearable
-      />
-      <button @click="onSearch" class="search-btn">搜索</button>
-    </view>
-
-    <!-- 加载中状�?-->
-    <view v-if="loading" class="loading">
-      <text>正在搜索...</text>
-    </view>
-
-    <!-- 搜索结果列表 -->
-    <view v-else-if="!loading && products.length > 0" class="product-list">
-      <view 
-        v-for="product in products" 
-        :key="product.id" 
-        class="product-item"
-        @click="goToProductDetail(product.id)"
-      >
-        <image 
-          :src="product.image" 
-          mode="aspectFill"
-          class="product-image"
+      <view class="search-input-wrap">
+        <text class="iconfont icon-search search-icon"></text>
+        <input 
+          class="search-input"
+          type="text" 
+          placeholder="请输入商品关键词" 
+          v-model="keyword"
+          @confirm="onSearch"
+          confirm-type="search"
         />
-        <view class="product-info">
-          <text class="product-name">{{ product.name }}</text>
-          <text v-if="product.subtitle" class="product-subtitle">{{ product.subtitle }}</text>
-          <view class="product-price">
-            <text class="sale-price">¥{{ product.salePrice }}</text>
-            <text v-if="product.price > product.salePrice" class="original-price">¥{{ product.price }}</text>
+      </view>
+      <view class="search-btn" @click="onSearch">搜索</view>
+    </view>
+
+    <!-- 内容区域 -->
+    <view class="content">
+      <!-- 加载中状态 -->
+      <view v-if="loading" class="loading">
+        <text>正在搜索...</text>
+      </view>
+
+      <!-- 搜索结果列表 -->
+      <view v-else-if="products.length > 0" class="product-list">
+        <view 
+          v-for="product in products" 
+          :key="product.id" 
+          class="product-item"
+          @click="goToProductDetail(product.id)"
+        >
+          <image 
+            :src="product.image" 
+            mode="aspectFill"
+            class="product-image"
+          />
+          <view class="product-info">
+            <text class="product-name">{{ product.name }}</text>
+            <text v-if="product.subtitle" class="product-subtitle">{{ product.subtitle }}</text>
+            <view class="product-price">
+              <text class="sale-price">¥{{ product.salePrice }}</text>
+              <text v-if="product.price > product.salePrice" class="original-price">¥{{ product.price }}</text>
+            </view>
+            <text class="product-sales">已售{{ product.sales }}件</text>
           </view>
-          <text class="product-sales">已售{{ product.sales }}�?/text>
         </view>
+      </view>
+
+      <!-- 搜索结果为空 -->
+      <view v-else-if="searched && !loading" class="empty-result">
+        <text>未找到相关商品</text>
       </view>
     </view>
 
-    <!-- 搜索结果为空 -->
-    <view v-else-if="!loading && products.length === 0 && searched" class="empty-result">
-      <text>未找到相关商�?/text>
-    </view>
-
-    <!-- 分页�?-->
-    <view v-if="!loading && total > 0 && !emptyResult" class="pagination">
-      <text>{{ currentPage }} / {{ totalPages }} �?/text>
-      <button @click="prevPage" :disabled="currentPage <= 1">上一�?/button>
-      <button @click="nextPage" :disabled="currentPage >= totalPages">下一�?/button>
+    <!-- 分页 -->
+    <view v-if="total > 0 && !loading" class="pagination">
+      <text>{{ currentPage }} / {{ totalPages }} 页</text>
+      <view class="page-btns">
+        <view class="btn" :class="{ disabled: currentPage <= 1 }" @click="prevPage">上一页</view>
+        <view class="btn" :class="{ disabled: currentPage >= totalPages }" @click="nextPage">下一页</view>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { searchProducts, saveSearchHistory } from '@/api/search'
+import { ref, onMounted } from 'vue'
+import { searchProducts } from '@/api/search'
 
-// 搜索关键�?
+// 搜索关键词
 const keyword = ref('')
 
 // 商品列表
-const products = ref<Array<any>>([])
+const products = ref<any[]>([])
 // 分页信息
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -75,22 +84,18 @@ const searched = ref(false)
 
 // 搜索函数
 const onSearch = async () => {
-  if (!keyword.value.trim()) {
+  const kw = keyword.value.trim()
+  if (!kw) {
     uni.showToast({ title: '请输入搜索关键词', icon: 'none' })
     return
   }
 
   // 重置分页
   currentPage.value = 1
+  products.value = []
   searched.value = true
   
-  try {
-    await fetchProducts()
-    // 保存搜索历史（仅在搜索成功时保存�?
-    await saveSearchHistory({ keyword: keyword.value.trim() })
-  } catch (error) {
-    uni.showToast({ title: '搜索失败', icon: 'none' })
-  }
+  await fetchProducts()
 }
 
 // 获取商品列表
@@ -102,28 +107,31 @@ const fetchProducts = async () => {
       page: currentPage.value,
       pageSize: pageSize.value
     })
-    if (currentPage.value === 1) {
-      products.value = res.list
-    } else {
-      products.value = [...products.value, ...res.list]
-    }
-    total.value = res.total
-    totalPages.value = Math.ceil(total.value / pageSize.value)
+    // 兼容不同的返回结构
+    const list = res.list || res.data?.list || []
+    const pagination = res.pagination || res.data?.pagination || {}
+    
+    products.value = list
+    total.value = pagination.total || 0
+    totalPages.value = pagination.totalPages || 0
   } catch (e: any) {
+    console.error('Search error:', e)
     uni.showToast({ title: e.message || '搜索失败', icon: 'none' })
   } finally {
     loading.value = false
   }
 }
 
-// 上一�?const prevPage = () => {
+// 上一页
+const prevPage = () => {
   if (currentPage.value > 1) {
     currentPage.value--
     fetchProducts()
   }
 }
 
-// 下一�?const nextPage = () => {
+// 下一页
+const nextPage = () => {
   if (currentPage.value < totalPages.value) {
     currentPage.value++
     fetchProducts()
@@ -135,96 +143,113 @@ const goToProductDetail = (productId: number) => {
   uni.navigateTo({ url: `/pages/product/detail?id=${productId}` })
 }
 
-// 监听关键词变化（可选：实时搜索�?// watch(keyword, (newVal) => {
-//   if (newVal.trim() !== '') {
-//     onSearch()
-//   }
-// })
-
 onMounted(() => {
-  // 页面加载时如果有关键词则自动搜索
-  if (keyword.value.trim()) {
-    onSearch()
+  // 页面加载时如果URL带关键词则自动搜索
+  try {
+    const pages = getCurrentPages()
+    const currentPageInstance = pages[pages.length - 1] as any
+    if (currentPageInstance?.options?.keyword) {
+      keyword.value = currentPageInstance.options.keyword
+      onSearch()
+    }
+  } catch (e) {
+    // Ignore errors in H5 mode if getCurrentPages behaves differently
   }
 })
 </script>
 
 <style lang="scss" scoped>
 .search-page {
-  position: relative;
   min-height: 100vh;
-  background-color: $bg-color;
+  background-color: #f5f5f5;
+  display: flex;
+  flex-direction: column;
 
   .search-bar {
-    position: fixed;
+    position: sticky;
     top: 0;
-    left: 0;
-    right: 0;
-    height: 90rpx;
-    padding: $spacing-sm $spacing-base;
-    background-color: $primary-color;
+    z-index: 100;
+    background-color: #9B1C1C;
+    padding: 20rpx 24rpx;
     display: flex;
     align-items: center;
-    z-index: 100;
+    gap: 16rpx;
 
-    input {
+    .search-input-wrap {
       flex: 1;
-      height: 60rpx;
-      background-color: $bg-white;
-      border-radius: $radius-round;
-      padding: 0 $spacing-base;
-      font-size: $font-size-base;
-      margin-right: $spacing-sm;
+      height: 64rpx;
+      background-color: #ffffff;
+      border-radius: 32rpx;
+      display: flex;
+      align-items: center;
+      padding: 0 24rpx;
+
+      .search-icon {
+        color: #999;
+        margin-right: 12rpx;
+        font-size: 28rpx;
+      }
+
+      .search-input {
+        flex: 1;
+        font-size: 28rpx;
+        height: 100%;
+      }
     }
 
     .search-btn {
-      width: 80rpx;
-      height: 60rpx;
-      background-color: $bg-white;
-      color: $primary-color;
-      border-radius: $radius-round;
-      font-size: $font-size-base;
+      width: 100rpx;
+      height: 64rpx;
+      line-height: 64rpx;
+      text-align: center;
+      background-color: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border-radius: 32rpx;
+      font-size: 28rpx;
     }
   }
 
+  .content {
+    flex: 1;
+    padding-bottom: 20rpx;
+  }
+
   .loading {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    padding: 100rpx 0;
     text-align: center;
-    color: $text-color;
-    font-size: $font-size-lg;
+    color: #999;
+    font-size: 28rpx;
   }
 
   .product-list {
-    padding-top: 90rpx; // 为了被固定搜索栏覆盖
-    padding-bottom: $spacing-base;
+    padding: 20rpx 24rpx;
   }
 
   .product-item {
     display: flex;
-    padding: $spacing-base;
-    background-color: $bg-white;
-    margin-bottom: $spacing-sm;
+    background-color: #ffffff;
+    border-radius: 16rpx;
+    padding: 24rpx;
+    margin-bottom: 20rpx;
 
     .product-image {
-      width: 160rpx;
-      height: 160rpx;
-      border-radius: $radius-sm;
+      width: 180rpx;
+      height: 180rpx;
+      border-radius: 12rpx;
+      flex-shrink: 0;
     }
 
     .product-info {
       flex: 1;
-      margin-left: $spacing-base;
+      margin-left: 24rpx;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
 
       .product-name {
-        font-size: $font-size-lg;
-        color: $text-color;
-        line-height: 1.4;
+        font-size: 30rpx;
+        color: #333;
+        font-weight: 500;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
@@ -232,10 +257,9 @@ onMounted(() => {
       }
 
       .product-subtitle {
-        font-size: $font-size-sm;
-        color: $text-light;
-        margin-top: $spacing-xs;
-        line-height: 1.4;
+        font-size: 24rpx;
+        color: #999;
+        margin-top: 8rpx;
         display: -webkit-box;
         -webkit-line-clamp: 1;
         -webkit-box-orient: vertical;
@@ -245,65 +269,64 @@ onMounted(() => {
       .product-price {
         display: flex;
         align-items: baseline;
+        margin-top: 12rpx;
 
         .sale-price {
-          font-size: $font-size-lg;
-          color: $danger-color;
+          font-size: 32rpx;
+          color: #e4393c;
           font-weight: bold;
         }
 
         .original-price {
-          font-size: $font-size-sm;
-          color: $text-light;
+          font-size: 24rpx;
+          color: #999;
           text-decoration: line-through;
-          margin-left: $spacing-sm;
+          margin-left: 12rpx;
         }
       }
 
       .product-sales {
-        font-size: $font-size-sm;
-        color: $text-light;
+        font-size: 22rpx;
+        color: #999;
+        margin-top: 8rpx;
       }
     }
   }
 
   .empty-result {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    padding: 150rpx 0;
     text-align: center;
-    color: $text-light;
-    font-size: $font-size-lg;
-    padding-top: 200rpx;
+    color: #999;
+    font-size: 28rpx;
   }
 
   .pagination {
-    position: fixed;
+    position: sticky;
     bottom: 0;
-    left: 0;
-    right: 0;
-    height: 80rpx;
-    background-color: $bg-white;
+    background-color: #ffffff;
+    padding: 20rpx 24rpx;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0 $spacing-base;
-    font-size: $font-size-sm;
-    color: $text-color;
-    border-top: 1px solid $border-color;
+    border-top: 1px solid #eee;
+    font-size: 26rpx;
+    color: #666;
 
-    button {
-      width: 80rpx;
-      height: 40rpx;
-      background-color: $primary-color;
-      color: $bg-white;
-      border-radius: $radius-sm;
-      font-size: $font-size-sm;
+    .page-btns {
+      display: flex;
+      gap: 16rpx;
 
-      &:disabled {
-        background-color: $border-color;
-        color: $text-light;
+      .btn {
+        padding: 8rpx 24rpx;
+        background-color: #9B1C1C;
+        color: #fff;
+        border-radius: 8rpx;
+        font-size: 24rpx;
+
+        &.disabled {
+          background-color: #ccc;
+          color: #fff;
+        }
       }
     }
   }

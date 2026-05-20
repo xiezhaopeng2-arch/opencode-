@@ -6,6 +6,9 @@ const router = new Router({ prefix: '/api' });
 // GET /api/products/recommend - 推荐商品（放在 :id 前面避免路由冲突）
 router.get('/products/recommend', productController.getRecommend);
 
+// GET /api/products/search - 商品搜索（放在 :id 前面避免路由冲突）
+router.get('/products/search', productController.searchProducts);
+
 // GET /api/products - 商品列表
 router.get('/products', productController.getList);
 
@@ -14,8 +17,5 @@ router.get('/products/:id', productController.getDetail);
 
 // GET /api/products/:id/skus - SKU列表
 router.get('/products/:id/skus', productController.getSkuList);
-
-// GET /api/products/search - 商品搜索
-router.get('/products/search', productController.searchProducts);
 
 export default router;

@@ -7,7 +7,6 @@ import {
   deletePromotion,
   addPromotionProducts,
   removePromotionProduct,
-  getActivePromotions,
   getPromotionStats
 } from '../../controllers/marketing/promotionController';
 import { adminAuth } from '../../middlewares/auth';

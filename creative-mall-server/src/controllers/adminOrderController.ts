@@ -21,11 +21,11 @@ export const adminOrderController = {
     }
 
     try {
-      const adminId = ctx.state.user?.userId || ADMIN_ROLE_ID;
+      const adminId = ctx.state.admin?.adminId || ADMIN_ROLE_ID;
       await orderService.adminShipOrder(orderId, adminId, expressNo);
       success(ctx, null, '发货成功');
-    } catch (error: any) {
-      fail(ctx, error.message || '发货失败', 500);
+    } catch (error: unknown) {
+      fail(ctx, error instanceof Error ? error.message : '发货失败', 500);
     }
   },
 
@@ -42,11 +42,11 @@ export const adminOrderController = {
     const { reason } = ctx.request.body as { reason?: string };
 
     try {
-      const adminId = ctx.state.user?.userId || ADMIN_ROLE_ID;
+      const adminId = ctx.state.admin?.adminId || ADMIN_ROLE_ID;
       await orderService.adminCancelOrder(orderId, adminId, reason);
       success(ctx, null, '订单已取消');
-    } catch (error: any) {
-      fail(ctx, error.message || '取消订单失败', 500);
+    } catch (error: unknown) {
+      fail(ctx, error instanceof Error ? error.message : '取消订单失败', 500);
     }
   },
 
@@ -63,11 +63,11 @@ export const adminOrderController = {
     const { approved, reason } = ctx.request.body as { approved: boolean; reason?: string };
 
     try {
-      const adminId = ctx.state.user?.userId || ADMIN_ROLE_ID;
+      const adminId = ctx.state.admin?.adminId || ADMIN_ROLE_ID;
       await orderService.adminApproveRefund(orderId, adminId, approved, reason);
       success(ctx, null, approved ? '已批准退款' : '已拒绝退款');
-    } catch (error: any) {
-      fail(ctx, error.message || '处理退款失败', 500);
+    } catch (error: unknown) {
+      fail(ctx, error instanceof Error ? error.message : '处理退款失败', 500);
     }
   },
 
@@ -85,8 +85,8 @@ export const adminOrderController = {
         pageSize: parseInt(pageSize)
       });
       success(ctx, data);
-    } catch (error: any) {
-      fail(ctx, error.message || '获取订单列表失败', 500);
+    } catch (error: unknown) {
+      fail(ctx, error instanceof Error ? error.message : '获取订单列表失败', 500);
     }
   },
 
@@ -106,8 +106,8 @@ export const adminOrderController = {
         return fail(ctx, '订单不存在', 404);
       }
       success(ctx, data);
-    } catch (error: any) {
-      fail(ctx, error.message || '获取订单详情失败', 500);
+    } catch (error: unknown) {
+      fail(ctx, error instanceof Error ? error.message : '获取订单详情失败', 500);
     }
   },
 };

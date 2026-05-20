@@ -1,0 +1,49 @@
+feature: dashboard-navigation
+slug: 2026-05-18-dashboard-navigation
+status: completed
+created: 2026-05-18
+
+tasks:
+  - id: 1
+    title: 后端 API 开发 - getSalesDetail
+    status: completed
+    files:
+      - creative-mall-server/src/controllers/statController.ts
+      - creative-mall-server/src/routes/stat.ts
+      - creative-mall-server/src/services/statService.ts
+
+  - id: 2
+    title: 前端路由配置 - 添加销售详情页路由
+    status: completed
+    files:
+      - creative-mall-cms/src/router/index.ts
+
+  - id: 3
+    title: 仪表盘卡片改造 - 添加点击跳转
+    status: completed
+    files:
+      - creative-mall-cms/src/views/dashboard/index.vue
+
+  - id: 4
+    title: 销售详情页开发 - Detail.vue
+    status: completed
+    files:
+      - creative-mall-cms/src/views/sales/Detail.vue
+      - creative-mall-cms/src/api/modules/statistics.ts
+
+  - id: 5
+    title: 联调测试与验收
+    status: completed
+    files: []
+
+acceptance_criteria:
+  - 点击"今日订单"卡片跳转到订单列表页，且筛选今日订单
+  - 点击"今日销售额"卡片跳转到销售详情页
+  - 点击"新增用户"卡片跳转到用户列表页，且筛选今日新增
+  - 点击"在售商品"卡片跳转到商品列表页，且筛选在售商品
+  - 销售详情页正确展示销售概览数据
+  - 销售详情页正确展示销售趋势图
+  - 销售详情页正确展示销售明细表格
+  - 销售详情页支持日期筛选
+  - 卡片 hover 时有视觉反馈
+  - 卡片鼠标指针变为手型

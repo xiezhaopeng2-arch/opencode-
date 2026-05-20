@@ -1,6 +1,7 @@
 import { Context } from 'koa';
 import { success, fail } from '../utils/response';
 import { orderService } from '../services/orderService';
+import { refundService } from '../services/refundService';
 
 export const orderController = {
   async create(ctx: Context) {
@@ -14,8 +15,8 @@ export const orderController = {
         payAmount: String(order.payAmount),
         expireTime: new Date(order.createdAt.getTime() + 30 * 60 * 1000).toISOString()
       }, '订单创建成功');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -29,8 +30,8 @@ export const orderController = {
         pageSize: parseInt(pageSize)
       });
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -40,8 +41,8 @@ export const orderController = {
       const orderId = parseInt(ctx.params.id);
       const data = await orderService.getOrderById(userId, orderId);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -51,8 +52,8 @@ export const orderController = {
       const orderId = parseInt(ctx.params.id);
       await orderService.cancelOrder(userId, orderId);
       success(ctx, null, '订单取消成功');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -63,8 +64,8 @@ export const orderController = {
       const { payType = 1 } = ctx.request.body as any;
       const data = await orderService.payOrder(userId, orderId, payType);
       success(ctx, data);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -74,8 +75,8 @@ export const orderController = {
       const orderId = parseInt(ctx.params.id);
       await orderService.confirmReceive(userId, orderId);
       success(ctx, null, '确认收货成功');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -83,11 +84,45 @@ export const orderController = {
     try {
       const userId = ctx.state.user.userId;
       const orderId = parseInt(ctx.params.id);
-      const { reason = '' } = ctx.request.body as any;
-      await orderService.applyRefund(userId, orderId, reason);
-      success(ctx, null, '退款申请已提交');
-    } catch (e: any) {
-      fail(ctx, e.message);
+      const { reason = '', refundAmount, refundDesc, applyType } = ctx.request.body as any;
+      const record = await orderService.applyRefund(userId, orderId, reason, refundAmount, refundDesc, applyType);
+      success(ctx, {
+        orderId: record.orderId,
+        refundNo: record.refundNo,
+        refundAmount: record.refundAmount.toString(),
+        status: record.status,
+        applyTime: record.createdAt.toISOString(),
+      }, '退款申请已提交');
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
+    }
+  },
+
+  async getRefundStatus(ctx: Context) {
+    try {
+      const _userId = ctx.state.user.userId;
+      const orderId = parseInt(ctx.params.id);
+      const data = await refundService.getRefundStatus(orderId);
+      if (!data) {
+        return fail(ctx, '未找到退款记录', 404);
+      }
+      success(ctx, data);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
+    }
+  },
+
+  async getRefundDetail(ctx: Context) {
+    try {
+      const _userId = ctx.state.user.userId;
+      const orderId = parseInt(ctx.params.id);
+      const data = await refundService.getRefundDetail(orderId);
+      if (!data) {
+        return fail(ctx, '未找到退款记录', 404);
+      }
+      success(ctx, data);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   }
 };

@@ -1,5 +1,6 @@
 import { Context } from 'koa';
 import { prisma } from '../../utils/prisma';
+import { Prisma } from '@prisma/client';
 import { success, fail } from '../../utils/response';
 
 // 获取积分规则列表
@@ -14,7 +15,7 @@ export const getPointsRuleList = async (ctx: Context) => {
     const skip = (Number(page) - 1) * Number(pageSize);
     const take = Number(pageSize);
 
-    const where: any = {};
+    const where: Prisma.PointsRuleWhereInput = {};
     if (ruleType) {
       where.ruleType = ruleType;
     }
@@ -127,7 +128,7 @@ export const updatePointsRule = async (ctx: Context) => {
       return fail(ctx, '无效的规则类型', 400);
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.PointsRuleUpdateInput = {};
     if (ruleType) updateData.ruleType = ruleType;
     if (pointsValue !== undefined) updateData.pointsValue = pointsValue;
     if (description !== undefined) updateData.description = description;
@@ -212,7 +213,7 @@ export const getUserPointsRecords = async (ctx: Context) => {
     const skip = (Number(page) - 1) * Number(pageSize);
     const take = Number(pageSize);
 
-    const where: any = { userId: parseInt(userId) };
+    const where: Prisma.PointsRecordWhereInput = { userId: parseInt(userId) };
     if (type) {
       where.type = parseInt(type);
     }
@@ -323,7 +324,7 @@ export const getPointsStats = async (ctx: Context) => {
       endDate?: string;
     };
 
-    const where: any = {};
+    const where: Prisma.PointsRecordWhereInput = {};
     if (startDate && endDate) {
       where.createdAt = {
         gte: new Date(startDate),

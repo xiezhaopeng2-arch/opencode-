@@ -13,6 +13,9 @@ router.get('/dashboard', statController.getDashboardOverview);
 // GET /api/stats/sales - 获取销售统计数据
 router.get('/sales', statController.getSalesStats);
 
+// GET /api/stats/sales/detail - 获取销售详情
+router.get('/sales/detail', statController.getSalesDetail);
+
 // GET /api/stats/users - 获取用户统计数据
 router.get('/users', statController.getUserStats);
 

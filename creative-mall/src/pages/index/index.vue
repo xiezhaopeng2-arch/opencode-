@@ -277,5 +277,11 @@ loadData()
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  padding: 0 $spacing-sm;
+
+  :deep(.product-card) {
+    width: calc(50% - $spacing-sm);
+    margin-bottom: $spacing-md;
+  }
 }
 </style>

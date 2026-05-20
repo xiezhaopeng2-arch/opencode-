@@ -88,6 +88,39 @@
         @current-change="handleCurrentChange"
       />
     </div>
+
+    <!-- 退款审核对话框 -->
+    <el-dialog v-model="refundAuditVisible" title="审核退款" width="600px" destroy-on-close>
+      <el-descriptions :column="1" border v-if="refundAuditData">
+        <el-descriptions-item label="订单号">{{ refundAuditData.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="退款单号">{{ refundAuditData.refundNo }}</el-descriptions-item>
+        <el-descriptions-item label="退款金额">
+          <span class="text-danger">¥{{ refundAuditData.refundAmount }}</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="退款原因">{{ getReasonText(refundAuditData.refundReason) }}</el-descriptions-item>
+        <el-descriptions-item label="退款说明" v-if="refundAuditData.refundDesc">{{ refundAuditData.refundDesc }}</el-descriptions-item>
+        <el-descriptions-item label="申请时间">{{ dayjs(refundAuditData.applyTime).format('YYYY-MM-DD HH:mm:ss') }}</el-descriptions-item>
+      </el-descriptions>
+
+      <el-form v-if="refundAuditType === 'reject'" :model="refundAuditForm" label-width="80px" class="mt-20">
+        <el-form-item label="拒绝原因" required>
+          <el-input
+            v-model="refundAuditForm.reason"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入拒绝退款的原因"
+          />
+        </el-form-item>
+      </el-form>
+      <div v-else class="audit-confirm-text mt-20">
+        确定同意该退款申请吗？同意后订单状态将变更为「已退款」。
+      </div>
+      <template #footer>
+        <el-button @click="refundAuditVisible = false">取消</el-button>
+        <el-button type="danger" @click="handleRefundReject" v-if="refundAuditType === 'reject'">确认拒绝</el-button>
+        <el-button type="success" @click="handleRefundApprove" v-else>确认同意</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -95,10 +128,23 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getOrderList, shipOrder, cancelOrder, reviewRefund } from '@/api'
+import { getOrderList, shipOrder, cancelOrder, reviewRefund, getRefundDetail } from '@/api'
 import dayjs from 'dayjs'
 
 const router = useRouter()
+
+const reasonTextMap: Record<string, string> = {
+  quality_issue: '商品质量问题',
+  description_mismatch: '商品与描述不符',
+  slow_shipping: '发货速度太慢',
+  damaged_goods: '商品损坏',
+  changed_mind: '不想要了/拍错',
+  other: '其他原因',
+}
+
+const getReasonText = (reason: string) => {
+  return reasonTextMap[reason] || reason
+}
 
 const loading = ref(false)
 const searchForm = reactive({
@@ -113,6 +159,13 @@ const pagination = reactive({
 })
 
 const tableData = ref<any[]>([])
+
+// 退款审核对话框
+const refundAuditVisible = ref(false)
+const refundAuditType = ref<'approve' | 'reject'>('approve')
+const refundAuditData = ref<any>(null)
+const refundAuditForm = reactive({ reason: '' })
+const refundAuditOrderId = ref(0)
 
 function getStatusType(statusCode: number) {
   const types: Record<number, string> = {
@@ -188,35 +241,40 @@ async function handleCancel(row: any) {
 
 async function handleReviewRefund(row: any) {
   try {
-    await ElMessageBox.confirm('确定要批准退款吗？', '审核退款', {
-      confirmButtonText: '批准退款',
-      cancelButtonText: '拒绝退款',
-      type: 'warning',
-    })
-    // 用户点击了批准退款
-    const { value } = await ElMessageBox.prompt('请输入退款理由（可选）', '批准退款', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-    })
-    await reviewRefund(row.id, true, value || undefined)
-    row.status = 7
+    const detail = await getRefundDetail(row.id)
+    refundAuditData.value = detail
+    refundAuditOrderId.value = row.id
+    refundAuditType.value = 'approve'
+    refundAuditForm.reason = ''
+    refundAuditVisible.value = true
+  } catch (e: any) {
+    ElMessage.error(e.message || '获取退款详情失败')
+  }
+}
+
+async function handleRefundApprove() {
+  try {
+    await reviewRefund(refundAuditOrderId.value, true)
     ElMessage.success('已批准退款')
-  } catch (error: any) {
-    // 用户点击了拒绝退款按钮
-    if (error === 'cancel') {
-      try {
-        const { value } = await ElMessageBox.prompt('请输入拒绝理由（可选）', '拒绝退款', {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-        })
-        await reviewRefund(row.id, false, value || undefined)
-        row.status = 2 // 恢复原状态为待发货
-        ElMessage.success('已拒绝退款')
-      } catch {
-        // 取消操作
-      }
-    }
-    // 其他错误（如网络错误）已在拦截器中处理
+    refundAuditVisible.value = false
+    await fetchData()
+  } catch (e: any) {
+    ElMessage.error(e.message || '操作失败')
+  }
+}
+
+async function handleRefundReject() {
+  if (!refundAuditForm.reason.trim()) {
+    ElMessage.warning('请输入拒绝原因')
+    return
+  }
+  try {
+    await reviewRefund(refundAuditOrderId.value, false, refundAuditForm.reason.trim())
+    ElMessage.success('已拒绝退款')
+    refundAuditVisible.value = false
+    await fetchData()
+  } catch (e: any) {
+    ElMessage.error(e.message || '操作失败')
   }
 }
 

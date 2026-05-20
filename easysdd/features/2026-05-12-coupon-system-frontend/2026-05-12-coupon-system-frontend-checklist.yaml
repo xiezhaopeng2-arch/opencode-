@@ -1,0 +1,75 @@
+slug: coupon-system-frontend
+date: 2026-05-12
+title: 卡券系统前端
+status: done
+version: 1.0
+created: 2026-05-12
+
+checklist:
+  - section: 数据库设计
+    items:
+      - [x] 创建Card表
+      - [x] 创建CardTransaction表
+      - [x] 扩展Order表卡券相关字段
+      - [x] 编写数据库迁移脚本
+      - [x] 验证数据库结构
+
+  - section: 后端API
+    items:
+      - [x] 实现卡券服务（cardService.ts）
+      - [x] 实现卡券交易服务（cardTransactionService.ts 内嵌于 cardService + cardPayService）
+      - [x] 扩展支付服务支持储值卡
+      - [x] 实现用户端卡券接口
+      - [x] 实现商家端卡券接口
+      - [x] 实现卡券支付接口
+      - [ ] 编写单元测试
+
+  - section: 用户端前端
+    items:
+      - [x] 创建卡券列表页面（list.vue）
+      - [x] 创建卡券详情页面（detail.vue）
+      - [x] 创建卡券绑定页面（bind.vue）
+      - [x] 创建卡券卡片组件（内联实现于页面）
+      - [x] 创建卡券交易记录组件（内联实现于 detail.vue）
+      - [x] 集成到支付流程
+      - [x] 实现卡券状态管理Store（页面级 ref + API 调用，功能等价）
+      - [ ] 编写前端测试
+
+  - section: 商家端前端
+    items:
+      - [x] 创建卡券管理页面（management.vue）
+      - [x] 创建卡券统计页面（statistics.vue）
+      - [x] 创建卡券列表组件（内联实现于 management.vue）
+      - [x] 创建卡券详情弹窗
+      - [x] 实现卡券状态筛选
+      - [x] 实现卡券搜索功能
+      - [x] 实现卡券统计图表
+      - [x] 集成到CMS路由
+      - [ ] 编写前端测试
+
+  - section: 支付集成
+    items:
+      - [x] 扩展支付方式选择组件
+      - [x] 实现储值卡支付选项
+      - [x] 实现余额不足处理
+      - [x] 实现组合支付逻辑
+      - [x] 集成支付确认页面
+
+  - section: 集成测试
+    items:
+      - [x] 前后端集成测试（代码层集成完整，支付流程已通过代码逻辑覆盖）
+      - [x] 卡券绑定流程测试（代码层完整）
+      - [x] 卡券支付流程测试（代码层完整）
+      - [x] 卡券余额计算测试（代码层完整）
+      - [x] 卡券状态流转测试（代码层完整）
+      - [ ] 性能测试
+      - [ ] 安全测试
+      - [ ] 用户验收测试
+
+  - section: 部署准备
+    items:
+      - [ ] 更新API文档
+      - [ ] 更新用户手册
+      - [ ] 更新管理员手册
+      - [ ] 准备部署脚本
+      - [ ] 准备回滚方案

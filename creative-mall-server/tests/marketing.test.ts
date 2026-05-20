@@ -5,19 +5,40 @@ import {
   updateCouponTemplate,
   deleteCouponTemplate
 } from '../src/controllers/marketing/couponTemplateController';
-import { createPrismaMock, clearAllMocks } from '../src/utils/mockPrisma';
-import { MockPrismaClient } from '../src/types/prisma-mock';
 import { Decimal } from '@prisma/client/runtime/library';
 
-// 使用类型安全的 Prisma mock
-let mockPrisma: MockPrismaClient;
+// 在 jest.mock 工厂函数内部创建 mock
+jest.mock('../src/utils/prisma', () => ({
+  prisma: {
+    couponTemplate: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      findFirst: jest.fn(),
+      upsert: jest.fn(),
+      count: jest.fn(),
+      aggregate: jest.fn(),
+      groupBy: jest.fn(),
+    },
+    userCoupon: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      findFirst: jest.fn(),
+      upsert: jest.fn(),
+      count: jest.fn(),
+      aggregate: jest.fn(),
+      groupBy: jest.fn(),
+    },
+  },
+}));
 
-jest.mock('../src/utils/prisma', () => {
-  mockPrisma = createPrismaMock();
-  return {
-    prisma: mockPrisma,
-  };
-});
+// 获取 mock 实例
+const { prisma: mockPrisma } = require('../src/utils/prisma');
 
 // 模拟 response utils
 jest.mock('../src/utils/response', () => ({
@@ -34,7 +55,8 @@ describe('CouponTemplateController', () => {
   let mockCtx: any;
 
   beforeEach(() => {
-    clearAllMocks(mockPrisma);
+    // 清理所有 mock
+    jest.clearAllMocks();
     
     mockCtx = {
       query: {},

@@ -1,0 +1,72 @@
+slug: ai-user-persona-analysis
+date: 2026-05-18
+title: AI用户画像分析系统
+status: draft
+version: 2.0
+created: 2026-05-18
+
+checklist:
+  - section: 项目初始化
+    items:
+      - [ ] 创建 scripts/ai-simulation/ 目录结构
+      - [ ] 初始化 package.json（axios, ts-node, typescript）
+      - [ ] 创建 tsconfig.json
+      - [ ] 创建 .env.example
+
+  - section: 核心配置文件
+    items:
+      - [ ] 实现 config.ts（API地址、DeepSeek Key、模拟参数）
+      - [ ] 实现 types.ts（画像/订单/决策的所有类型定义）
+
+  - section: API Client（封装真实接口）
+    items:
+      - [ ] 实现 registerUser（POST /api/auth/email-register）
+      - [ ] 实现 createAddress（POST /api/user/addresses）
+      - [ ] 实现 getCategories（GET /api/categories）
+      - [ ] 实现 getProducts（GET /api/products）
+      - [ ] 实现 getProductDetail（GET /api/products/:id）
+      - [ ] 实现 addToCart（POST /api/cart/items）
+      - [ ] 实现 createOrder（POST /api/orders/）
+      - [ ] 实现 payOrder（POST /api/orders/:id/pay）
+      - [ ] 实现 getOrders（GET /api/orders/）
+      - [ ] 实现 healthCheck（GET /api/health）
+
+  - section: PersonaEngine（AI画像生成）
+    items:
+      - [ ] 实现 LLM Prompt 模板（含商品分类+代表商品）
+      - [ ] 实现 DeepSeek API 调用
+      - [ ] 实现画像解析与校验
+      - [ ] 实现画像实例批量展开
+
+  - section: PurchaseSimulator（购买决策+API调用）
+    items:
+      - [ ] 实现品类匹配度计算（规则引擎）
+      - [ ] 实现价格接受度计算
+      - [ ] 实现综合购买概率评分
+      - [ ] 实现 LLM 辅助决策调用
+      - [ ] 实现行为链路编排（注册→地址→浏览→加购→下单→支付）
+      - [ ] 实现请求间隔控制（防过载）
+
+  - section: AnalysisEngine（数据分析）
+    items:
+      - [ ] 实现商品-画像匹配度矩阵
+      - [ ] 实现转化漏斗分析
+      - [ ] 实现推荐价值分计算
+      - [ ] 实现分析报告生成（Markdown格式）
+      - [ ] 实现报告导出（JSON/CSV）
+
+  - section: 主入口 simulate.ts
+    items:
+      - [ ] 实现命令行参数解析（--profiles, --instances, --use-llm等）
+      - [ ] 实现三个阶段编排（生成→模拟→分析）
+      - [ ] 实现进度日志输出
+      - [ ] 实现错误处理和优雅退出
+
+  - section: 验证
+    items:
+      - [ ] 确认不修改任何项目源码
+      - [ ] 端口冲突检查（后端是否已在 3000 运行）
+      - [ ] 邮箱唯一性验证
+      - [ ] 完整链路端到端运行一次
+      - [ ] 降级测试：--use-llm=false 跑通
+      - [ ] 验证分析报告输出完整性

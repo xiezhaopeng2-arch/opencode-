@@ -88,7 +88,7 @@ export async function userAuth(ctx: Context, next: Next) {
   } catch {
     try {
       // 再尝试验证为管理员token
-      const payload = verifyAdminToken(token);
+      const _payload = verifyAdminToken(token);
       // 管理员 token 不允许访问用户接口
       ctx.status = 403;
       ctx.body = { code: 403, message: '需要用户权限', data: null };

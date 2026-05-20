@@ -1,0 +1,21 @@
+doc_type: feature-checklist
+feature_slug: inventory-auto-delist
+created: 2026-05-15
+status: draft
+steps:
+  - step_id: 1
+    title: 修改 confirmReceive 核心逻辑
+    status: done
+    verification: 代码已修改，包含事务内销量更新+库存检查自动下架+SKU同步扣减商品库存
+  - step_id: 2
+    title: 处理 SKU 场景
+    status: done
+    verification: SKU库存为0时自动禁用，且下单时同步扣减商品维度库存
+  - step_id: 3
+    title: 编写单元测试
+    status: pending
+    verification: 测试覆盖率 > 80%
+  - step_id: 4
+    title: 集成验证
+    status: pending
+    verification: 完整订单流程手动测试通过

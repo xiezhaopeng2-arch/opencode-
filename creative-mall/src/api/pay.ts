@@ -66,7 +66,44 @@ export const applyRefund = (orderId: number, refundAmount: number, reason: strin
   return post('/api/pay/refund', { orderId, refundAmount, reason })
 }
 
-// 导出 API 对象
+// ==================== 卡券支付 ====================
+
+export interface CardVerifyResult {
+  valid: boolean
+  message: string
+  cardBalance: number
+  orderAmount: number
+  availableAmount: number
+  needOtherPayment: boolean
+  otherAmount: number
+  card: {
+    id: number
+    cardNo: string
+    balance: number
+  }
+}
+
+export interface CardPayResult {
+  success: boolean
+  cardId: number
+  deductAmount: number
+  newBalance: number
+  remainingAmount: number
+  isFullPayment: boolean
+  message: string
+}
+
+// 验证卡券支付
+export const verifyCardPayment = (orderId: number, cardId: number) => {
+  return post<CardVerifyResult>('/api/pay/card/verify', { orderId, cardId })
+}
+
+// 执行卡券支付
+export const cardPayment = (orderId: number, cardId: number, useAmount?: number) => {
+  return post<CardPayResult>('/api/pay/card', { orderId, cardId, useAmount })
+}
+
+// 导出 API 对象（必须在 cardPayment/verifyCardPayment 定义之后）
 export const payApi = {
   create: createPayment,
   query: queryPaymentStatus,
@@ -75,4 +112,6 @@ export const payApi = {
   checkTimeout: checkPaymentTimeout,
   syncStatus: syncPaymentStatus,
   refund: applyRefund,
+  cardPay: cardPayment,
+  cardVerify: verifyCardPayment,
 }

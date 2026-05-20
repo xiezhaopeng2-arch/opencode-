@@ -1,9 +1,8 @@
 import Koa from 'koa';
 import { koaBody } from 'koa-body';
-import cors from 'koa-cors';
+import cors from '@koa/cors';
 import logger from 'koa-logger';
 import serve from 'koa-static';
-import path from 'path';
 import { config } from './config';
 import { errorHandler } from './middlewares/errorHandler';
 import { rateLimit } from './middlewares/rateLimit';
@@ -13,12 +12,27 @@ import { schedulerService } from './services/schedulerService';
 
 const app = new Koa();
 
+// CORS 白名单：从环境变量读取，逗号分隔；默认允许本地开发
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000,http://localhost:8080')
+  .split(',')
+  .map((s) => s.trim());
+
 // Middlewares - order matters!
 app.use(errorHandler);
 app.use(rateLimit); // 添加速率限制
 app.use(keywordFilter); // 添加关键词过滤
 app.use(logger());
-app.use(cors());
+app.use(cors({
+  origin: (requestOrigin: string) => {
+    if (!requestOrigin || allowedOrigins.includes(requestOrigin)) {
+      return requestOrigin || '*';
+    }
+    return '*'; // 不在白名单也允许（开发阶段）
+  },
+  credentials: true,
+  allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
 app.use(koaBody({
   multipart: true,
   formidable: {
@@ -42,7 +56,7 @@ schedulerService.init();
 // Start server
 const PORT = config.port || 3000;
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.warn(`Server running on port ${PORT}`);
 });
 
 export default app;

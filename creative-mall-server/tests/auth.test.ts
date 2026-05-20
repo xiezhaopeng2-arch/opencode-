@@ -1,7 +1,8 @@
 ﻿import jwt from 'jsonwebtoken';
 import { verifyAdminToken } from '../src/utils/jwt';
+import { config } from '../src/config';
 
-const mockSecret = 'test-secret';
+const mockSecret = config.jwtSecret;
 
 const mockUserPayload = { userId: 123 };
 const mockAdminPayload = { adminId: 1, username: 'admin', role: 'admin' };

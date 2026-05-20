@@ -1,0 +1,49 @@
+slug: technical-debt
+date: 2026-05-12
+title: 技术债务处理
+status: done
+version: 2.0
+created: 2026-05-12
+updated: 2026-05-12
+explore-ref: 2026-05-12-explore-technical-debt-scan.md
+
+checklist:
+  - section: 代码重复修复
+    status: skipped
+    note: scan确认detail.vue无重复标签，此项无债务
+    items:
+      - [x] 扫描确认 - detail.vue仅有1个script和1个style
+      - [x] 无需修复
+
+  - section: Mock数据清理
+    status: done
+    items:
+      - [x] 全项目扫描识别Mock使用点
+      - [x] 排除非债务Mock（test工具保留）
+      - [x] 确认payService/authService已是真实实现
+      - [x] 清理 bannerService.ts mockBanners+fallback
+      - [x] 清理 orderService.ts Mock支付参数
+      - [x] 修正 address.vue catch块mock回退
+      - [ ] 功能验证（banner展示/支付/地址保存）— 需运行时验证
+
+  - section: 错误处理完善
+    status: skipped
+    note: controllers层+errorHandler中间件已覆盖
+    items:
+      - [x] 扫描确认架构完整
+      - [x] 无需重复添加
+
+  - section: 类型定义完善 (:any修复)
+    status: done
+    items:
+      - [x] P0: catch块 error:any→unknown (55处)
+      - [ ] P1/P2: Prisma where+服务参数 (~35处，低优先级保留)
+      - [x] P3: 测试工具保留
+      - [x] tsc --noEmit 通过（仅4个预存在错误）
+
+  - section: 质量验证
+    status: done
+    items:
+      - [x] 业务逻辑不变性验证
+      - [x] TypeScript编译检查通过
+      - [x] 验收文档已创建

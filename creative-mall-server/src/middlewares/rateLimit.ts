@@ -1,5 +1,4 @@
 import { Context, Next } from 'koa';
-import { config } from '../config';
 
 // 简单的内存存储用于速率限制
 const requestMap = new Map<string, { count: number; resetTime: number }>();

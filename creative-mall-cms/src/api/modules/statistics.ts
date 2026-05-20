@@ -24,6 +24,37 @@ export interface ProductStatData {
   lowStockCount: number
 }
 
+export interface SalesDetailItem {
+  orderNo: string
+  productName: string
+  buyer: string
+  amount: number
+  payMethod: string
+  createdAt: string
+}
+
+export interface SalesDetailTrend {
+  label: string
+  sales: number
+  orders: number
+}
+
+export interface SalesDetailResponse {
+  summary: {
+    totalSales: number
+    orderCount: number
+    avgOrderValue: number
+    refundAmount: number
+  }
+  trend: SalesDetailTrend[]
+  items: SalesDetailItem[]
+  pagination: {
+    page: number
+    pageSize: number
+    total: number
+  }
+}
+
 export interface DashboardOverview {
   today: {
     orderCount: number
@@ -42,6 +73,18 @@ export interface DashboardOverview {
     salesTrend: number
     userTrend: number
   }
+  pendingTasks: {
+    pendingPay: number
+    pendingShip: number
+    refunding: number
+    lowStock: number
+  }
+  recentOrders: Array<{
+    orderNo: string
+    buyer: string
+    amount: number
+    status: number
+  }>
 }
 
 // 获取Dashboard概览数据
@@ -67,4 +110,16 @@ export const getProductStats = (params: { startDate: string; endDate: string }) 
 // 手动触发统计计算
 export const triggerCalculation = (date?: string) => {
   return request.post('/stats/calculate', { date })
+}
+
+// 获取销售详情
+export const getSalesDetail = (params?: {
+  date?: string
+  startDate?: string
+  endDate?: string
+  granularity?: 'hour' | 'day' | 'month'
+  page?: number
+  pageSize?: number
+}) => {
+  return request.get<SalesDetailResponse>('/stats/sales/detail', { params })
 }

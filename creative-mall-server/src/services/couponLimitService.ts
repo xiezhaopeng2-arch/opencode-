@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 
 /**
@@ -232,7 +233,7 @@ export class CouponLimitService {
    * @returns 领取统计
    */
   async getUserAcquireStats(userId: number, templateId?: number) {
-    const where: any = { userId };
+    const where: Prisma.UserCouponWhereInput = { userId };
     if (templateId) {
       where.templateId = templateId;
     }

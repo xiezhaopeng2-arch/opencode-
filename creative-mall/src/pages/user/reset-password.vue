@@ -11,9 +11,9 @@
       <view class="form-item">
         <view class="input-wrapper">
           <text class="input-icon">📧</text>
-          <input 
-            type="text" 
-            v-model="form.email" 
+          <input
+            type="text"
+            v-model="form.email"
             placeholder="请输入注册邮箱"
             class="input"
             @blur="validateEmail"
@@ -22,7 +22,27 @@
         <text class="error-text" v-if="errors.email">{{ errors.email }}</text>
       </view>
 
-
+      <!-- 验证码输入 -->
+      <view class="form-item verification-code-item">
+        <view class="input-wrapper verification-code-wrapper">
+          <text class="input-icon">🔢</text>
+          <input
+            type="text"
+            v-model="form.verificationCode"
+            placeholder="请输入验证码"
+            class="input verification-code-input"
+            maxlength="6"
+          />
+          <button
+            class="send-code-btn"
+            :disabled="cooldown > 0"
+            @click="handleSendCode"
+          >
+            {{ cooldown > 0 ? `${cooldown}s` : '获取验证码' }}
+          </button>
+        </view>
+        <text class="error-text" v-if="errors.verificationCode">{{ errors.verificationCode }}</text>
+      </view>
 
       <!-- 新密码输入 -->
       <view class="form-item">
@@ -87,12 +107,14 @@ import { resetPassword } from '@/api/user'
 
 const form = reactive({
   email: '',
+  verificationCode: '',
   newPassword: '',
   confirmPassword: ''
 })
 
 const errors = reactive({
   email: '',
+  verificationCode: '',
   newPassword: '',
   confirmPassword: ''
 })
@@ -100,6 +122,8 @@ const errors = reactive({
 const loading = ref(false)
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
+const cooldown = ref(0)
+let cooldownTimer: ReturnType<typeof setInterval> | null = null
 
 const passwordStrength = computed(() => {
   const password = form.newPassword
@@ -139,7 +163,42 @@ const validateEmail = () => {
   return true
 }
 
+const validateVerificationCode = () => {
+  if (!form.verificationCode) {
+    errors.verificationCode = '请输入验证码'
+    return false
+  }
+  if (form.verificationCode.length !== 6) {
+    errors.verificationCode = '验证码为6位数字'
+    return false
+  }
+  errors.verificationCode = ''
+  return true
+}
 
+const handleSendCode = async () => {
+  if (!validateEmail()) {
+    return
+  }
+
+  try {
+    await sendResetCode({ email: form.email })
+    uni.showToast({ title: '验证码已发送', icon: 'success' })
+    cooldown.value = 60
+    cooldownTimer = setInterval(() => {
+      cooldown.value--
+      if (cooldown.value <= 0) {
+        cooldown.value = 0
+        if (cooldownTimer) {
+          clearInterval(cooldownTimer)
+          cooldownTimer = null
+        }
+      }
+    }, 1000)
+  } catch (error: any) {
+    uni.showToast({ title: error.message || '发送失败', icon: 'none' })
+  }
+}
 
 const validateNewPassword = () => {
   if (!form.newPassword) {
@@ -179,21 +238,23 @@ const updatePasswordStrength = () => {
 
 const handleResetPassword = async () => {
   const isEmailValid = validateEmail()
+  const isCodeValid = validateVerificationCode()
   const isNewPasswordValid = validateNewPassword()
   const isConfirmPasswordValid = validateConfirmPassword()
-  
-  if (!isEmailValid || !isNewPasswordValid || !isConfirmPasswordValid) {
+
+  if (!isEmailValid || !isCodeValid || !isNewPasswordValid || !isConfirmPasswordValid) {
     return
   }
 
   loading.value = true
-  
+
   try {
     await resetPassword({
       email: form.email,
-      newPassword: form.newPassword
+      newPassword: form.newPassword,
+      verificationCode: form.verificationCode
     })
-    
+
     uni.showToast({ title: '密码重置成功', icon: 'success' })
     
     setTimeout(() => {
@@ -257,6 +318,42 @@ const goToLogin = () => {
 
 .form-item {
   margin-bottom: 40rpx;
+}
+
+.verification-code-item {
+  margin-bottom: 40rpx;
+}
+
+.verification-code-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.verification-code-input {
+  flex: 1;
+}
+
+.send-code-btn {
+  width: 180rpx;
+  height: 64rpx;
+  background: #1890ff;
+  color: #fff;
+  border-radius: 32rpx;
+  font-size: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  margin-left: 16rpx;
+  padding: 0;
+
+  &[disabled] {
+    background: #ccc;
+  }
+
+  &::after {
+    border: none;
+  }
 }
 
 .input-wrapper {

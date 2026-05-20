@@ -9,10 +9,12 @@
           
           <el-form-item label="商品分类" prop="categoryId">
             <el-select v-model="form.categoryId" placeholder="请选择分类">
-              <el-option label="文创袋类" :value="1" />
-              <el-option label="纪念品" :value="2" />
-              <el-option label="文具" :value="3" />
-              <el-option label="特产" :value="4" />
+              <el-option
+                v-for="cat in categoryOptions"
+                :key="cat.id"
+                :label="cat.name"
+                :value="cat.id"
+              />
             </el-select>
           </el-form-item>
           
@@ -46,7 +48,20 @@
           </el-form-item>
           
           <el-form-item label="商品描述" prop="description">
-            <el-input v-model="form.description" type="textarea" :rows="4" placeholder="请输入商品描述" />
+            <div class="description-editor">
+              <div class="editor-toolbar">
+                <el-button size="small" @click="insertImage">
+                  <el-icon><Picture /></el-icon>
+                  插入图片
+                </el-button>
+              </div>
+              <el-input
+                v-model="form.description"
+                type="textarea"
+                :rows="6"
+                placeholder="请输入商品描述，可插入图片"
+              />
+            </div>
           </el-form-item>
           
           <el-form-item label="上架状态">
@@ -114,6 +129,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, FormInstance, FormRules } from 'element-plus'
+import { Plus, Picture } from '@element-plus/icons-vue'
 import {
   getProductList,
   getProductDetail,
@@ -121,6 +137,7 @@ import {
   updateProduct,
   updateProductStatus,
 } from '@/api/modules/product'
+import { getActiveCategories } from '@/api/modules/category'
 import { request } from '@/api/request'
 
 const router = useRouter()
@@ -132,6 +149,7 @@ const activeTab = ref('basic')
 
 const isEdit = computed(() => !!route.params.id)
 const fileList = ref([]) // 用于显示已上传的图片列表
+const categoryOptions = ref<{ id: number; name: string }[]>([])
 
 interface SkuItem {
   id?: number
@@ -226,6 +244,55 @@ function handleExceed() {
   ElMessage.warning('最多只能上传5张图片')
 }
 
+// 插入图片到描述
+function insertImage() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.onchange = async (e: any) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // 验证文件类型
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+    if (!allowedTypes.includes(file.type)) {
+      ElMessage.error('只支持JPEG、PNG、GIF、WebP格式的图片')
+      return
+    }
+
+    // 验证文件大小（最大5MB）
+    const maxSize = 5 * 1024 * 1024
+    if (file.size > maxSize) {
+      ElMessage.error('图片文件大小不能超过5MB')
+      return
+    }
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const response = await request.post('/upload/product-images', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      })
+
+      if (response && response.url) {
+        // 在描述中插入图片HTML
+        const imgTag = `<p><img src="${response.url}" style="max-width: 100%;" /></p>`
+        form.description = form.description
+          ? form.description + '\n' + imgTag
+          : imgTag
+        ElMessage.success('图片插入成功')
+      }
+    } catch (error: any) {
+      console.error('图片上传失败:', error)
+      ElMessage.error(error.message || '图片上传失败')
+    }
+  }
+  input.click()
+}
+
 // 处理图片删除：同步移除 form.images 中的对应 URL
 function handleImageRemove(uploadFile: any) {
   const url = uploadFile.url
@@ -311,6 +378,15 @@ async function handleSubmit() {
   }
 }
 
+async function fetchCategories() {
+  try {
+    const res = await getActiveCategories()
+    categoryOptions.value = res as any[]
+  } catch (e: any) {
+    ElMessage.error('获取分类列表失败')
+  }
+}
+
 async function fetchDetail() {
   if (!isEdit.value) return
   
@@ -372,7 +448,8 @@ async function fetchDetail() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await fetchCategories()
   fetchDetail()
 })
 </script>
@@ -407,5 +484,13 @@ onMounted(() => {
   margin-top: 30px;
   padding-top: 20px;
   border-top: 1px solid #eee;
+}
+
+.description-editor {
+  width: 100%;
+}
+
+.editor-toolbar {
+  margin-bottom: 8px;
 }
 </style>

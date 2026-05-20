@@ -62,14 +62,35 @@
         </view>
         
         <view class="order-footer">
-          <view class="total-info">
+          <view class="total-info" @click="togglePriceDetail(order)">
             <text class="total-label">合计:</text>
             <text class="total-amount">¥{{ order.payAmount }}</text>
+            <text class="expand-icon" :class="{ expanded: order.priceExpanded }">▼</text>
           </view>
           <view class="action-btns">
             <view class="btn btn-default" v-if="order.status === 1" @click.stop="onCancel(order.id)">取消</view>
             <view class="btn btn-primary" v-if="order.status === 1" @click.stop="onPay(order.id)">支付</view>
             <view class="btn btn-default" v-if="order.status === 3" @click.stop="onConfirm(order.id)">确认收货</view>
+          </view>
+        </view>
+        
+        <!-- 金额详情 -->
+        <view class="price-detail" v-if="order.priceExpanded">
+          <view class="price-row">
+            <text class="price-label">商品总价</text>
+            <text class="price-value">¥{{ order.totalAmount }}</text>
+          </view>
+          <view class="price-row">
+            <text class="price-label">运费</text>
+            <text class="price-value">¥{{ order.freightAmount }}</text>
+          </view>
+          <view class="price-row" v-if="parseFloat(order.discountAmount) > 0">
+            <text class="price-label">优惠金额</text>
+            <text class="price-value discount">-¥{{ order.discountAmount }}</text>
+          </view>
+          <view class="price-row total">
+            <text class="price-label">实付金额</text>
+            <text class="price-value">¥{{ order.payAmount }}</text>
           </view>
         </view>
       </view>
@@ -98,7 +119,33 @@ import { ref, onMounted } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getOrders, cancelOrder, confirmOrder } from '@/api/order'
 
-const orders = ref<any[]>([])
+interface OrderItem {
+  id: number
+  productName: string
+  skuName?: string
+  image: string
+  price: string
+  quantity: number
+  totalPrice: string
+}
+
+interface Order {
+  id: number
+  orderNo: string
+  status: number
+  statusText: string
+  totalAmount: string
+  freightAmount: string
+  discountAmount: string
+  payAmount: string
+  items: OrderItem[]
+  itemCount: number
+  createdAt: string
+  expireTime?: string | null
+  priceExpanded?: boolean
+}
+
+const orders = ref<Order[]>([])
 const currentStatus = ref('')
 const loading = ref(false)
 const page = ref(1)
@@ -146,6 +193,11 @@ const loadOrders = async (reset = false) => {
   } finally {
     loading.value = false
   }
+}
+
+// 切换价格详情展开/收起
+const togglePriceDetail = (order: Order) => {
+  order.priceExpanded = !order.priceExpanded
 }
 
 // 切换标签
@@ -381,6 +433,9 @@ onShow(() => {
     border-top: 1rpx solid $color-border-light;
     
     .total-info {
+      display: flex;
+      align-items: center;
+      
       .total-label {
         font-size: $font-size-sm;
         color: $color-text-secondary;
@@ -391,6 +446,17 @@ onShow(() => {
         color: $color-price;
         font-weight: bold;
         margin-left: $spacing-xs;
+      }
+      
+      .expand-icon {
+        font-size: 20rpx;
+        color: $color-text-secondary;
+        margin-left: $spacing-xs;
+        transition: transform 0.2s;
+        
+        &.expanded {
+          transform: rotate(180deg);
+        }
       }
     }
     
@@ -412,6 +478,51 @@ onShow(() => {
           background: $color-primary;
           color: #fff;
         }
+      }
+    }
+  }
+}
+
+.price-detail {
+  padding: $spacing-base;
+  padding-top: 0;
+  border-top: 1rpx dashed $color-border-light;
+  
+  .price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10rpx 0;
+    
+    .price-label {
+      font-size: 24rpx;
+      color: $color-text-secondary;
+    }
+    
+    .price-value {
+      font-size: 24rpx;
+      color: $color-text-primary;
+      
+      &.discount {
+        color: $color-price;
+      }
+    }
+    
+    &.total {
+      border-top: 1rpx solid $color-border-light;
+      margin-top: 10rpx;
+      padding-top: 15rpx;
+      
+      .price-label {
+        font-size: 28rpx;
+        font-weight: bold;
+        color: $color-text-primary;
+      }
+      
+      .price-value {
+        font-size: 28rpx;
+        font-weight: bold;
+        color: $color-price;
       }
     }
   }

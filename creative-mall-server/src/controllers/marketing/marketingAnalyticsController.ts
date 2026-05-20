@@ -8,8 +8,8 @@ export const getMarketingOverview = async (ctx: Context) => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-    const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const _sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const _thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     // 获取今日数据
     const [todayOrders, todayUsers, todayRevenue] = await Promise.all([
@@ -471,7 +471,7 @@ export const exportMarketingData = async (ctx: Context) => {
     const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const end = endDate ? new Date(endDate) : new Date();
 
-    let data: any = {};
+    let data: unknown = {};
 
     switch (type) {
       case 'coupon':

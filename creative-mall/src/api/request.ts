@@ -83,6 +83,7 @@ export const request = async <T = any>(config: RequestConfig): Promise<T> => {
     const processedConfig = requestInterceptor(config)
     
     const response = await new Promise<UniApp.RequestSuccessCallbackResult>((resolve, reject) => {
+      console.log('[REQUEST]', processedConfig.method, BASE_URL + processedConfig.url, 'data:', JSON.stringify(processedConfig.data))
       uni.request({
         url: BASE_URL + processedConfig.url,
         method: processedConfig.method || 'GET',
@@ -92,7 +93,10 @@ export const request = async <T = any>(config: RequestConfig): Promise<T> => {
           'Accept': 'application/json',
           ...processedConfig.header
         },
-        success: resolve,
+        success: (res) => {
+          console.log('[RESPONSE]', res.statusCode, res.data)
+          resolve(res)
+        },
         fail: (err) => {
           reject(new Error(err.errMsg || '无法连接到服务器'))
         }

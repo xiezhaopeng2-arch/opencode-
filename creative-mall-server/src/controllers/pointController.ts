@@ -26,10 +26,11 @@ export const pointController = {
    */
   async getRecords(ctx: Context) {
     const user = ctx.state.user as UserPayload;
-    const { page, pageSize, changeType } = ctx.query as {
+    const { page, pageSize, changeType, keyword } = ctx.query as {
       page?: string;
       pageSize?: string;
       changeType?: string;
+      keyword?: string;
     };
 
     const pageNum = parseInt(page || '1', 10);
@@ -49,6 +50,9 @@ export const pointController = {
       };
       if (changeType) {
         query.changeType = changeType;
+      }
+      if (keyword) {
+        query.keyword = keyword;
       }
 
       const result = await pointService.getRecords(user.userId, query);

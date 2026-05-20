@@ -28,6 +28,7 @@
           </template>
           <el-menu-item index="/product/list">商品列表</el-menu-item>
           <el-menu-item index="/product/create">新增商品</el-menu-item>
+          <el-menu-item index="/product/category">分类管理</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="order">
@@ -36,6 +37,7 @@
             <span>订单管理</span>
           </template>
           <el-menu-item index="/order/list">订单列表</el-menu-item>
+          <el-menu-item index="/order/refund">退款管理</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="user">
@@ -53,6 +55,15 @@
           </template>
           <el-menu-item index="/marketing/coupon">优惠券管理</el-menu-item>
           <el-menu-item index="/marketing/points">积分管理</el-menu-item>
+          <el-menu-item index="/marketing/banner">轮播图管理</el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu index="customer-service">
+          <template #title>
+            <el-icon><Service /></el-icon>
+            <span>客服管理</span>
+          </template>
+          <el-menu-item index="/customer-service/messages">客服消息</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="system">

@@ -1,3 +1,4 @@
+import { Prisma, Order } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 
 // 超时状态常量
@@ -47,7 +48,7 @@ interface TimeoutLogData {
   reason: string;
   inventoryRestored: boolean;
   couponRestored: boolean;
-  details?: any;
+  details?: string;
 }
 
 export const orderTimeoutService = {
@@ -250,7 +251,7 @@ export const orderTimeoutService = {
   /**
    * 恢复库存（带事务）
    */
-  async restoreInventoryWithTx(tx: any, order: any): Promise<void> {
+  async restoreInventoryWithTx(tx: Prisma.TransactionClient, order: Order & { items: Array<{ skuId: number | null; productId: number; quantity: number }> }): Promise<void> {
     for (const item of order.items) {
       if (item.skuId) {
         // 恢复SKU库存
@@ -279,7 +280,7 @@ export const orderTimeoutService = {
   /**
    * 返还优惠券（带事务）
    */
-  async restoreCouponWithTx(tx: any, order: any): Promise<void> {
+  async restoreCouponWithTx(tx: Prisma.TransactionClient, order: Order): Promise<void> {
     if (!order.couponId) return;
 
     // 查找用户优惠券记录
@@ -358,7 +359,7 @@ export const orderTimeoutService = {
    * 获取超时统计信息
    */
   async getTimeoutStats(startDate?: Date, endDate?: Date) {
-    const where: any = {};
+    const where: Prisma.OrderTimeoutLogWhereInput = {};
 
     if (startDate || endDate) {
       where.cancelledAt = {};

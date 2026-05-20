@@ -1,0 +1,27 @@
+feature_id: coupon-type-rules
+status: done
+tasks:
+  - id: fix-edit-form-binding
+    title: 修复编辑表单字段绑定 bug
+    status: done
+    verification: 编辑表单所有字段正确绑定 editFormData
+  - id: add-coupon-types
+    title: 添加无门槛券和运费券类型选项
+    status: done
+    verification: 下拉框显示 4 种优惠类型
+  - id: dynamic-fields
+    title: 实现字段动态显示逻辑
+    status: done
+    verification: 切换类型时字段正确显示/隐藏
+  - id: clear-fields-on-change
+    title: 类型切换时清空无关字段
+    status: done
+    verification: 切换类型后无关字段值被清空
+  - id: optimize-tips
+    title: 优化表单提示文字和单位
+    status: done
+    verification: 每个字段有清晰的提示说明
+  - id: test-crud
+    title: 测试创建和编辑功能
+    status: done
+    verification: 能成功创建和编辑各类型优惠券

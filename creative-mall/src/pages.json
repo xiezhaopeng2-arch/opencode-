@@ -73,6 +73,22 @@
       }
     },
     {
+      "path": "pages/order/refund-apply",
+      "style": {
+        "navigationBarTitleText": "申请退款",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/order/refund-status",
+      "style": {
+        "navigationBarTitleText": "退款状态",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/user/index",
       "style": {
         "navigationBarTitleText": "我的",
@@ -129,6 +145,42 @@
       }
     },
     {
+      "path": "pages/user/collect",
+      "style": {
+        "navigationBarTitleText": "我的收藏",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/user/footprint",
+      "style": {
+        "navigationBarTitleText": "浏览足迹",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/user/message",
+      "style": {
+        "navigationBarTitleText": "消息通知",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/user/points",
+      "style": {
+        "navigationBarTitleText": "积分明细",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/points/index",
       "style": {
         "navigationBarTitleText": "我的积分",
@@ -153,6 +205,14 @@
       }
     },
     {
+      "path": "pages/coupon/index",
+      "style": {
+        "navigationBarTitleText": "优惠券中心",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/coupon/new-user/index",
       "style": {
         "navigationBarTitleText": "新人优惠券",
@@ -161,9 +221,49 @@
       }
     },
     {
+      "path": "pages/customer-service/index",
+      "style": {
+        "navigationBarTitleText": "客服中心",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
       "path": "pages/coupon/records/index",
       "style": {
         "navigationBarTitleText": "领取记录",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/card/list",
+      "style": {
+        "navigationBarTitleText": "我的卡券",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/card/detail",
+      "style": {
+        "navigationBarTitleText": "卡券详情",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/card/bind",
+      "style": {
+        "navigationBarTitleText": "绑定卡券",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/search/index",
+      "style": {
+        "navigationBarTitleText": "搜索商品",
         "navigationBarBackgroundColor": "#9B1C1C",
         "navigationBarTextStyle": "white"
       }

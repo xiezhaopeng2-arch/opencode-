@@ -8,7 +8,7 @@
 
     <view class="login-options">
       <!-- 微信一键登录 -->
-      <button class="login-btn wechat-btn" open-type="getPhoneNumber" @getphonenumber="handleWxLogin">
+      <button class="login-btn wechat-btn" open-type="getPhoneNumber" @getphonenumber="handleWxLogin" :disabled="loading">
         <image src="/static/wechat.png" mode="aspectFit" class="btn-icon" />
         <text>微信账号一键登录</text>
       </button>
@@ -40,12 +40,16 @@ import { useUserStore } from '@/stores/user'
 import { wxLogin } from '@/api/modules/auth'
 
 const userStore = useUserStore()
+const loading = ref(false)
 
 const handleWxLogin = async (e: any) => {
   if (e.detail.errMsg !== 'getPhoneNumber:ok') {
     uni.showToast({ title: '需要授权手机号', icon: 'none' })
     return
   }
+
+  if (loading.value) return
+  loading.value = true
 
   uni.showLoading({ title: '登录中...' })
 
@@ -68,6 +72,7 @@ const handleWxLogin = async (e: any) => {
     uni.showToast({ title: error.message || '登录失败', icon: 'none' })
   } finally {
     uni.hideLoading()
+    loading.value = false
   }
 }
 

@@ -1,0 +1,47 @@
+slug: logistics-management
+date: 2026-05-12
+title: 物流信息管理
+status: cancelled
+version: 1.0
+created: 2026-05-12
+
+checklist:
+  - section: 数据库设计
+    items:
+      - [ ] 扩展Order表物流字段
+      - [ ] 创建LogisticsRecord表（可选）
+      - [ ] 编写数据库迁移脚本
+
+  - section: 后端API
+    items:
+      - [ ] 实现物流服务（logisticsService.ts）
+      - [ ] 实现获取物流信息接口
+      - [ ] 实现更新物流信息接口
+      - [ ] 实现物流状态管理
+      - [ ] 编写单元测试
+
+  - section: 用户端前端
+    items:
+      - [ ] 创建物流时间线组件
+      - [ ] 集成到订单详情页面
+      - [ ] 实现物流信息展示
+      - [ ] 实现物流状态显示
+
+  - section: 商家端前端
+    items:
+      - [ ] 扩展订单管理页面
+      - [ ] 实现物流信息表单
+      - [ ] 实现物流信息更新功能
+      - [ ] 实现物流状态管理
+
+  - section: 集成测试
+    items:
+      - [ ] 前后端集成测试
+      - [ ] 物流信息流转测试
+      - [ ] 性能测试
+      - [ ] 用户验收测试
+
+  - section: 部署准备
+    items:
+      - [ ] 更新API文档
+      - [ ] 更新用户手册

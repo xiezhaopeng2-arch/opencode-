@@ -120,15 +120,26 @@
             <view class="btn btn-primary" @click="onPay">立即支付</view>
           </view>
           
+          <!-- 待发货状态 -->
+          <view class="btn-group" v-if="order.status === 2">
+            <view class="btn btn-default" @click="onRefund">申请退款</view>
+          </view>
+
           <!-- 待收货状态 -->
           <view class="btn-group" v-if="order.status === 3">
+            <view class="btn btn-default" @click="onRefund">申请退款</view>
             <view class="btn btn-primary" @click="onConfirm">确认收货</view>
           </view>
-          
+
           <!-- 已完成状态 -->
           <view class="btn-group" v-if="order.status === 4">
             <view class="btn btn-default" @click="onRefund">申请退款</view>
             <view class="btn btn-primary" @click="onRebuy">再次购买</view>
+          </view>
+
+          <!-- 退款中状态 -->
+          <view class="btn-group" v-if="order.status === 6">
+            <view class="btn btn-primary" @click="onViewRefund">查看退款状态</view>
           </view>
           
           <!-- 已取消状态 -->
@@ -154,7 +165,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { getOrderDetail, cancelOrder, confirmOrder, refundOrder, payOrder } from '@/api/order'
+import { getOrderDetail, cancelOrder, confirmOrder, payOrder } from '@/api/order'
 
 interface OrderItem {
   id: number
@@ -267,12 +278,17 @@ const onPay = async () => {
   if (!order.value) return
   
   try {
-    const data = await payOrder(order.value.id)
-    // 这里需要调用微信支付API
+    await payOrder(order.value.id)
     uni.showToast({
-      title: '支付功能待实现',
-      icon: 'none'
+      title: '支付成功',
+      icon: 'success'
     })
+    // 跳转到支付结果页
+    setTimeout(() => {
+      uni.redirectTo({
+        url: `/pages/order/pay-result?orderId=${order.value!.id}&status=success`
+      })
+    }, 1000)
   } catch (error: any) {
     uni.showToast({
       title: error.message || '支付失败',
@@ -301,33 +317,19 @@ const onConfirm = async () => {
   }
 }
 
-// 申请退款
-const onRefund = async () => {
+// 申请退款（跳转至退款申请页面）
+const onRefund = () => {
   if (!order.value) return
-  
-  uni.showModal({
-    title: '申请退款',
-    content: '请输入退款原因',
-    editable: true,
-    placeholderText: '请输入退款原因',
-    success: async (res) => {
-      if (res.confirm) {
-        try {
-          await refundOrder(order.value!.id, res.content || '')
-          uni.showToast({
-            title: '退款申请已提交',
-            icon: 'success'
-          })
-          // 重新获取订单详情
-          await fetchOrderDetail()
-        } catch (error: any) {
-          uni.showToast({
-            title: error.message || '退款申请失败',
-            icon: 'none'
-          })
-        }
-      }
-    }
+  uni.navigateTo({
+    url: `/pages/order/refund-apply?orderId=${order.value.id}`
+  })
+}
+
+// 查看退款状态
+const onViewRefund = () => {
+  if (!order.value) return
+  uni.navigateTo({
+    url: `/pages/order/refund-status?orderId=${order.value.id}`
   })
 }
 

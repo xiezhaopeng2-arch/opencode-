@@ -187,7 +187,7 @@ const loadAddresses = async () => {
   try {
     const res = await getUserAddresses()
     addresses.value = res || []
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error('加载地址失败:', e)
     addresses.value = []
   } finally {
@@ -315,7 +315,7 @@ const onSave = async () => {
     uni.showToast({ title: '请输入收货人', icon: 'none' })
     return
   }
-  if (!formData.value.phone || !/^1\d{10}$/.test(formData.value.phone)) {
+  if (!formData.value.phone || !/^1[3-9]\d{9}$/.test(formData.value.phone)) {
     uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
     return
   }
@@ -329,33 +329,15 @@ const onSave = async () => {
   try {
     if (isEdit.value && editingId.value) {
       const res = await updateAddress(editingId.value, formData.value)
-      savedAddress = res || { ...formData.value, id: editingId.value } as Address
+      savedAddress = res
     } else {
       const res = await addAddress(formData.value)
-      savedAddress = res || { ...formData.value, id: Date.now() } as Address
+      savedAddress = res
     }
-  } catch (e: any) {
-    // 模拟保存成功
-    savedAddress = { 
-      ...formData.value, 
-      id: isEdit.value && editingId.value ? editingId.value : Date.now()
-    } as Address
-    
-    // 更新本地地址列表
-    if (isEdit.value && editingId.value) {
-      const index = addresses.value.findIndex(a => a.id === editingId.value)
-      if (index > -1) {
-        addresses.value[index] = savedAddress
-      }
-    } else {
-      // 如果设为默认，清除其他默认地址
-      if (formData.value.isDefault) {
-        addresses.value.forEach(a => {
-          a.isDefault = false
-        })
-      }
-      addresses.value.push(savedAddress)
-    }
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : '保存地址失败'
+    uni.showToast({ title: message, icon: 'none' })
+    return
   }
   
   // 检查是否是从订单确认页跳转过来的
@@ -385,7 +367,7 @@ const onDelete = (id: number) => {
       if (res.confirm) {
         try {
           await deleteAddress(id)
-        } catch (e: any) {
+        } catch (e: unknown) {
           console.error('删除地址失败:', e)
         }
         

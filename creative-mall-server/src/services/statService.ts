@@ -24,6 +24,37 @@ export interface ProductStatData {
   lowStockCount: number;
 }
 
+export interface SalesDetailItem {
+  orderNo: string;
+  productName: string;
+  buyer: string;
+  amount: number;
+  payMethod: string;
+  createdAt: string;
+}
+
+export interface SalesDetailTrend {
+  label: string
+  sales: number
+  orders: number
+}
+
+export interface SalesDetailResponse {
+  summary: {
+    totalSales: number;
+    orderCount: number;
+    avgOrderValue: number;
+    refundAmount: number;
+  };
+  trend: SalesDetailTrend[];
+  items: SalesDetailItem[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+  };
+}
+
 export interface DashboardOverview {
   today: {
     orderCount: number;
@@ -42,6 +73,18 @@ export interface DashboardOverview {
     salesTrend: number;
     userTrend: number;
   };
+  pendingTasks: {
+    pendingPay: number;
+    pendingShip: number;
+    refunding: number;
+    lowStock: number;
+  };
+  recentOrders: Array<{
+    orderNo: string;
+    buyer: string;
+    amount: number;
+    status: number;
+  }>;
 }
 
 export const statService = {
@@ -244,6 +287,26 @@ export const statService = {
       ? ((todayUsers.newUsers - yesterdayUsers.newUsers) / yesterdayUsers.newUsers) * 100
       : 0;
 
+    // 查询待处理事项
+    const [pendingPayCount, pendingShipCount, refundingCount, lowStockCount] = await Promise.all([
+      prisma.order.count({ where: { status: 1 } }),   // 待付款
+      prisma.order.count({ where: { status: 2 } }),   // 待发货
+      prisma.order.count({ where: { status: 6 } }),   // 退款中
+      prisma.product.count({ where: { stock: { lt: 10 }, isDelete: false } }),
+    ]);
+
+    // 查询最近 5 条订单
+    const recentOrdersDb = await prisma.order.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: {
+        orderNo: true,
+        receiver: true,
+        payAmount: true,
+        status: true,
+      },
+    });
+
     return {
       today: {
         orderCount: todaySales.orderCount,
@@ -262,6 +325,18 @@ export const statService = {
         salesTrend: Math.round(salesTrend * 100) / 100,
         userTrend: Math.round(userTrend * 100) / 100,
       },
+      pendingTasks: {
+        pendingPay: pendingPayCount,
+        pendingShip: pendingShipCount,
+        refunding: refundingCount,
+        lowStock: lowStockCount,
+      },
+      recentOrders: recentOrdersDb.map(o => ({
+        orderNo: o.orderNo,
+        buyer: o.receiver,
+        amount: o.payAmount,
+        status: o.status,
+      })),
     };
   },
 
@@ -388,12 +463,12 @@ export const statService = {
         },
       },
       update: {
-        data: salesData as any,
+        data: salesData,
       },
       create: {
         date: startOfDay,
         type: 'sales',
-        data: salesData as any,
+        data: salesData,
       },
     });
 
@@ -405,12 +480,12 @@ export const statService = {
         },
       },
       update: {
-        data: userData as any,
+        data: userData,
       },
       create: {
         date: startOfDay,
         type: 'user',
-        data: userData as any,
+        data: userData,
       },
     });
 
@@ -422,12 +497,12 @@ export const statService = {
         },
       },
       update: {
-        data: productData as any,
+        data: productData,
       },
       create: {
         date: startOfDay,
         type: 'product',
-        data: productData as any,
+        data: productData,
       },
     });
   },
@@ -442,5 +517,180 @@ export const statService = {
       await this.calculateDailyStats(currentDate);
       currentDate.setDate(currentDate.getDate() + 1);
     }
+  },
+
+  /**
+   * 获取销售详情
+   * @param startDate 开始日期（可选）
+   * @param endDate 结束日期（可选）
+   * @param granularity 颗粒度：hour/day/month
+   * @param page 页码
+   * @param pageSize 每页条数
+   */
+  async getSalesDetail(
+    startDate?: Date,
+    endDate?: Date,
+    granularity: 'hour' | 'day' | 'month' = 'day',
+    page: number = 1,
+    pageSize: number = 20
+  ): Promise<SalesDetailResponse> {
+    // 只统计成功交易的订单：已支付且非退款
+    // 状态：2=待发货, 3=待收货, 4=已完成（均为已支付状态）
+    // 排除：1=待付款, 5=已取消, 6=退款中, 7=已退款
+    const whereClause: any = {
+      status: {
+        in: [2, 3, 4],
+      },
+    };
+    
+    if (startDate && endDate) {
+      whereClause.createdAt = {
+        gte: startDate,
+        lte: endDate,
+      };
+    }
+
+    // 获取总数
+    const total = await prisma.order.count({ where: whereClause });
+
+    // 计算汇总数据（查询全部匹配订单，不分页）
+    const allOrdersForSummary = await prisma.order.findMany({
+      where: whereClause,
+      select: { payAmount: true },
+    });
+    const totalSales = allOrdersForSummary.reduce((sum, order) => sum + order.payAmount, 0);
+    const orderCount = total;
+    const avgOrderValue = orderCount > 0 ? totalSales / orderCount : 0;
+
+    // 获取订单列表（分页，用于明细表格展示）
+    const orders = await prisma.order.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: {
+        user: {
+          select: {
+            nickname: true,
+          },
+        },
+        items: {
+          select: {
+            productName: true,
+          },
+        },
+      },
+    });
+
+    // 计算退款金额（在筛选范围内，只统计已支付订单的退款）
+    const refundWhereClause: any = {
+      status: {
+        in: [6, 7], // 退款中、已退款
+      },
+    };
+    if (startDate && endDate) {
+      refundWhereClause.createdAt = {
+        gte: startDate,
+        lte: endDate,
+      };
+    }
+    const refundOrders = await prisma.order.findMany({
+      where: refundWhereClause,
+      select: {
+        payAmount: true,
+      },
+    });
+    const refundAmount = refundOrders.reduce((sum, order) => sum + order.payAmount, 0);
+
+    // 计算趋势数据（按颗粒度聚合）
+    const allOrdersForTrend = await prisma.order.findMany({
+      where: whereClause,
+      select: {
+        payAmount: true,
+        createdAt: true,
+      },
+    });
+
+    const trendMap = new Map<string, { sales: number; orders: number }>();
+    
+    for (const order of allOrdersForTrend) {
+      let label: string;
+      const date = order.createdAt;
+      
+      if (granularity === 'hour') {
+        label = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:00`;
+      } else if (granularity === 'day') {
+        label = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      } else {
+        label = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      }
+      
+      if (!trendMap.has(label)) {
+        trendMap.set(label, { sales: 0, orders: 0 });
+      }
+      const existing = trendMap.get(label)!;
+      existing.sales += order.payAmount;
+      existing.orders += 1;
+    }
+
+    // 按时间排序
+    const trend: SalesDetailTrend[] = Array.from(trendMap.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([label, data]) => ({
+        label,
+        sales: data.sales,
+        orders: data.orders,
+      }));
+
+    // 格式化明细数据
+    const items: SalesDetailItem[] = orders.map((order) => {
+      const productName = order.items.length > 0 
+        ? order.items.map((item) => item.productName || '未知商品').join(', ')
+        : '未知商品';
+      
+      const payMethodMap: Record<string, string> = {
+        wechat: '微信支付',
+        alipay: '支付宝',
+        card: '卡券支付',
+      };
+      
+      const payTypeMap: Record<number, string> = {
+        1: '微信支付',
+        2: '支付宝',
+        3: '卡券支付',
+      };
+
+      let payMethodStr = '已支付';
+      if (order.paymentMethod) {
+        payMethodStr = payMethodMap[order.paymentMethod] || order.paymentMethod;
+      } else if (order.payType) {
+        payMethodStr = payTypeMap[order.payType] || '其他';
+      }
+      
+      return {
+        orderNo: order.orderNo,
+        productName,
+        buyer: order.user?.nickname || order.receiver || '未知用户',
+        amount: order.payAmount,
+        payMethod: payMethodStr,
+        createdAt: order.createdAt.toISOString(),
+      };
+    });
+
+    return {
+      summary: {
+        totalSales,
+        orderCount,
+        avgOrderValue,
+        refundAmount,
+      },
+      trend,
+      items,
+      pagination: {
+        page,
+        pageSize,
+        total,
+      },
+    };
   },
 };

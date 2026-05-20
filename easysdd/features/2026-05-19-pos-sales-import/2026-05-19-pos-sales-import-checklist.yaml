@@ -1,0 +1,32 @@
+feature_slug: pos-sales-import
+date: 2026-05-19
+status: completed
+tasks:
+  - id: 1
+    title: 创建导入脚本 scripts/import-pos-sales.ts
+    status: done
+    verification: 文件存在且可被 ts-node 执行
+  - id: 2
+    title: 实现 CSV 解析 + 虚拟用户创建
+    status: done
+    verification: 能正确解析 CSV 行数，offline-customer 用户存在
+  - id: 3
+    title: 实现商品匹配逻辑（三级降级）
+    status: done
+    verification: 条码匹配、品名匹配、新建商品三种路径均通过测试
+  - id: 4
+    title: 实现订单创建逻辑（含退货/折扣）
+    status: done
+    verification: 销售订单 status=4，退货 status=7，discountAmount 正确
+  - id: 5
+    title: 运行测试导入，验证数据
+    status: done
+    verification: 测试库 Order 数量 = CSV 行数，销售详情统计正确
+  - id: 6
+    title: CMS 订单列表增加"来源"筛选（可选）
+    status: cancelled
+    verification: 不改造 CMS 页面
+  - id: 7
+    title: 运行完整导入到生产数据库
+    status: done
+    verification: 1139 行全部导入，无报错，CMS 页面数据正确

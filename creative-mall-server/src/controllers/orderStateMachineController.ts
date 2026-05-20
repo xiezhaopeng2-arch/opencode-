@@ -37,8 +37,8 @@ export const orderStateMachineController = {
       );
 
       success(ctx, result, '状态转换成功');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -50,8 +50,8 @@ export const orderStateMachineController = {
       const orderId = parseInt(ctx.params.id);
       const history = await stateMachineService.getOrderStatusHistory(orderId);
       success(ctx, history);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -63,8 +63,8 @@ export const orderStateMachineController = {
       const orderId = parseInt(ctx.params.id);
       const transitions = await stateMachineService.getAvailableTransitions(orderId);
       success(ctx, transitions);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -86,8 +86,8 @@ export const orderStateMachineController = {
         event as OrderStatusEvent
       );
       success(ctx, result);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -98,8 +98,8 @@ export const orderStateMachineController = {
     try {
       const graph = stateMachineService.getStateTransitionGraph();
       success(ctx, graph);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -108,7 +108,7 @@ export const orderStateMachineController = {
    */
   async adminTransition(ctx: Context) {
     try {
-      const adminId = ctx.state.user?.userId;
+      const adminId = ctx.state.admin?.adminId;
       const orderId = parseInt(ctx.params.id);
       const { event, reason, metadata } = ctx.request.body as any;
 
@@ -134,8 +134,8 @@ export const orderStateMachineController = {
       );
 
       success(ctx, result, '状态转换成功');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   }
 };

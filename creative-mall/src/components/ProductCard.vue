@@ -47,6 +47,7 @@ const goToDetail = () => {
   .product-image {
     width: 100%;
     aspect-ratio: 1 / 1;
+    overflow: hidden;
     
     image {
       width: 100%;

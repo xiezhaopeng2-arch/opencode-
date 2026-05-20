@@ -1,5 +1,6 @@
 import { Context } from 'koa';
 import { prisma } from '../../utils/prisma';
+import { Prisma } from '@prisma/client';
 import { success, fail } from '../../utils/response';
 
 // 获取促销活动列表
@@ -14,7 +15,7 @@ export const getPromotionList = async (ctx: Context) => {
     const skip = (Number(page) - 1) * Number(pageSize);
     const take = Number(pageSize);
 
-    const where: any = {};
+    const where: Prisma.PromotionWhereInput = {};
     if (status) {
       where.status = status;
     }
@@ -102,7 +103,7 @@ export const createPromotion = async (ctx: Context) => {
     const { name, type, config, startTime, endTime } = ctx.request.body as {
       name: string;
       type: string;
-      config: any;
+      config: Prisma.InputJsonValue;
       startTime: string;
       endTime: string;
     };
@@ -118,11 +119,12 @@ export const createPromotion = async (ctx: Context) => {
     }
 
     // 验证活动配置
-    if (type === 'discount' && (!config.discountRate || config.discountRate <= 0 || config.discountRate >= 1)) {
+    const configObj = config as Record<string, number>;
+    if (type === 'discount' && (!configObj.discountRate || configObj.discountRate <= 0 || configObj.discountRate >= 1)) {
       return fail(ctx, '折扣率必须在0-1之间', 400);
     }
 
-    if (type === 'full_reduction' && (!config.fullAmount || !config.reduceAmount || config.reduceAmount <= 0)) {
+    if (type === 'full_reduction' && (!configObj.fullAmount || !configObj.reduceAmount || configObj.reduceAmount <= 0)) {
       return fail(ctx, '满减金额必须大于0', 400);
     }
 
@@ -158,7 +160,7 @@ export const updatePromotion = async (ctx: Context) => {
     const { name, type, config, startTime, endTime, status } = ctx.request.body as {
       name?: string;
       type?: string;
-      config?: any;
+      config?: Prisma.InputJsonValue;
       startTime?: string;
       endTime?: string;
       status?: string;
@@ -183,7 +185,7 @@ export const updatePromotion = async (ctx: Context) => {
       return fail(ctx, '状态无效', 400);
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.PromotionUpdateInput = {};
     if (name) updateData.name = name;
     if (type) updateData.type = type;
     if (config) updateData.config = config;
@@ -362,7 +364,7 @@ export const getPromotionStats = async (ctx: Context) => {
       endDate?: string;
     };
 
-    const where: any = {};
+    const where: Prisma.PromotionWhereInput = {};
     if (startDate && endDate) {
       where.createdAt = {
         gte: new Date(startDate),
@@ -371,10 +373,10 @@ export const getPromotionStats = async (ctx: Context) => {
     }
 
     const [totalPromotions, activePromotions, draftPromotions, endedPromotions] = await Promise.all([
-      prisma.promotion.count(where),
-      prisma.promotion.count({ ...where, status: 'active' }),
-      prisma.promotion.count({ ...where, status: 'draft' }),
-      prisma.promotion.count({ ...where, status: 'ended' })
+      prisma.promotion.count({ where }),
+      prisma.promotion.count({ where: { ...where, status: 'active' } }),
+      prisma.promotion.count({ where: { ...where, status: 'draft' } }),
+      prisma.promotion.count({ where: { ...where, status: 'ended' } })
     ]);
 
     // 获取活动类型分布

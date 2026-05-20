@@ -1,0 +1,59 @@
+slug: user-experience-pages
+date: 2026-05-12
+title: 用户体验页面
+status: accepted
+version: 1.0
+created: 2026-05-12
+acceptance: 2026-05-12-user-experience-pages-acceptance.md
+
+checklist:
+  - section: 后端API
+    items:
+      - [x] 实现足迹服务（footprintService.ts）
+      - [x] 实现消息服务（messageService.ts）
+      - [x] 扩展积分服务
+      - [x] 实现获取浏览历史接口
+      - [x] 实现清除浏览历史接口
+      - [x] 实现获取用户消息接口
+      - [x] 实现标记消息已读接口
+      - [x] 实现删除消息接口
+      - [x] 编写单元测试
+
+  - section: 收藏页面
+    items:
+      - [x] 创建收藏页面（collect.vue）
+      - [x] 实现收藏列表展示
+      - [x] 实现取消收藏功能
+      - [x] 实现商品跳转功能
+      - [x] 实现下拉刷新和上拉加载
+
+  - section: 足迹页面
+    items:
+      - [x] 创建足迹页面（footprint.vue）
+      - [x] 实现浏览历史展示
+      - [x] 实现清除历史功能
+      - [x] 实现商品跳转功能
+      - [x] 实现时间分组显示
+
+  - section: 消息通知页
+    items:
+      - [x] 创建消息通知页（message.vue）
+      - [x] 实现消息列表展示
+      - [x] 实现已读/未读状态切换
+      - [x] 实现消息详情查看
+      - [x] 实现消息删除功能
+
+  - section: 积分明细页
+    items:
+      - [x] 创建积分明细页（points.vue）
+      - [x] 实现积分余额显示
+      - [x] 实现交易记录展示
+      - [x] 实现筛选和搜索功能
+      - [x] 实现分页加载
+
+  - section: 集成测试
+    items:
+      - [ ] 前后端集成测试
+      - [ ] 页面功能测试
+      - [ ] 性能测试
+      - [ ] 用户验收测试

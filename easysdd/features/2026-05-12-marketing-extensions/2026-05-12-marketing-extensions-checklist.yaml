@@ -1,0 +1,51 @@
+slug: marketing-extensions
+date: 2026-05-12
+title: 营销系统扩展
+status: accepted
+version: 1.0
+created: 2026-05-12
+
+checklist:
+  - section: 数据库设计
+    items:
+      - [x] 创建分销系统表结构
+      - [x] 创建拼团秒杀表结构
+      - [ ] 编写数据库迁移脚本
+
+  - section: 后端API
+    items:
+      - [x] 实现分销服务
+      - [x] 实现拼团秒杀服务
+      - [x] 实现分销管理API
+      - [x] 实现拼团活动API
+      - [x] 实现秒杀活动API
+      - [ ] 编写单元测试
+
+  - section: 分销系统前端
+    items:
+      - [x] 创建分销商管理页面
+      - [x] 创建分销商品配置页面
+      - [x] 创建分销订单跟踪页面
+      - [x] 实现分销统计功能
+      - [x] 集成到CMS路由
+
+  - section: 拼团秒杀前端
+    items:
+      - [x] 创建拼团活动管理页面
+      - [x] 创建秒杀活动管理页面
+      - [x] 创建拼团秒杀统计页面
+      - [x] 实现活动配置功能
+      - [x] 集成到CMS路由
+
+  - section: 集成测试
+    items:
+      - [ ] 前后端集成测试
+      - [ ] 功能测试
+      - [ ] 性能测试
+      - [ ] 用户验收测试
+
+  - section: 部署准备
+    items:
+      - [ ] 更新API文档
+      - [ ] 更新管理员手册
+      - [ ] 准备部署脚本

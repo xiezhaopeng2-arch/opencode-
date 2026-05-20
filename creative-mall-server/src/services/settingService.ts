@@ -82,7 +82,7 @@ export const settingService = {
   /**
    * 根据类型字符串解析值
    */
-  parseValue(value: string, type: string): any {
+  parseValue(value: string, type: string): unknown {
     switch (type) {
       case 'number':
         return parseFloat(value) || 0;
@@ -102,7 +102,7 @@ export const settingService = {
   /**
    * 推断值类型
    */
-  inferType(value: any): string {
+  inferType(value: unknown): string {
     if (typeof value === 'number') return 'number';
     if (typeof value === 'boolean') return 'boolean';
     if (typeof value === 'object') return 'json';

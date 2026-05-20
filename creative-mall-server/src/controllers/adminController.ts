@@ -1,7 +1,7 @@
 import { Context } from 'koa';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../utils/prisma';
-import { generateAdminToken, verifyToken } from '../utils/jwt';
+import { generateAdminToken } from '../utils/jwt';
 import { success, fail } from '../utils/response';
 
 export interface AdminPayload {

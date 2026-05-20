@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { OrderStatus, OrderStatusEvent } from './stateMachine/orderStatusEnums';
 
@@ -45,7 +46,7 @@ export class OrderStatusHistoryService {
    */
   async queryStatusHistory(query: StatusHistoryQuery) {
     try {
-      const where: any = {};
+      const where: Prisma.OrderStatusHistoryWhereInput = {};
 
       if (query.orderId) {
         where.orderId = query.orderId;
@@ -133,7 +134,7 @@ export class OrderStatusHistoryService {
    */
   async getStatusHistoryStats(query: StatusHistoryQuery): Promise<StatusHistoryStats> {
     try {
-      const where: any = {};
+      const where: Prisma.OrderStatusHistoryWhereInput = {};
 
       if (query.orderId) {
         where.orderId = query.orderId;
@@ -247,7 +248,7 @@ export class OrderStatusHistoryService {
    */
   async exportStatusHistoryReport(query: StatusHistoryQuery, format: 'json' | 'csv' = 'json') {
     try {
-      const where: any = {};
+      const where: Prisma.OrderStatusHistoryWhereInput = {};
 
       if (query.orderId) {
         where.orderId = query.orderId;

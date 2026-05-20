@@ -149,23 +149,7 @@ const onChooseAvatar = () => {
     sourceType: ['album', 'camera'],
     success: async (res) => {
       const tempFilePath = res.tempFilePaths[0]
-      
-      // 显示裁剪选项
-      uni.showActionSheet({
-        itemList: ['直接上传', '裁剪后上传'],
-        success: async (sheetRes) => {
-          if (sheetRes.tapIndex === 0) {
-            // 直接上传
-            await uploadAvatarToServer(tempFilePath)
-          } else if (sheetRes.tapIndex === 1) {
-            // 裁剪后上传
-            await cropAndUploadAvatar(tempFilePath)
-          }
-        },
-        fail: () => {
-          // 用户取消，不做任何操作
-        }
-      })
+      await uploadAvatarToServer(tempFilePath)
     }
   })
 }
@@ -174,28 +158,19 @@ const onChooseAvatar = () => {
 const uploadAvatarToServer = async (filePath: string) => {
   try {
     uni.showLoading({ title: '上传中...' })
-    
+
     // 上传到服务器
     const result = await uploadAvatar(filePath)
-    
+
     // 更新表单数据
     form.avatar = result.avatarUrl
-    
+
     uni.hideLoading()
     uni.showToast({ title: '上传成功', icon: 'success' })
   } catch (e: any) {
     uni.hideLoading()
     uni.showToast({ title: e.message || '上传失败', icon: 'none' })
   }
-}
-
-// 裁剪并上传头像
-const cropAndUploadAvatar = async (filePath: string) => {
-  // 这里可以集成裁剪组件
-  // 由于uni-app原生不支持裁剪，我们可以使用第三方组件
-  // 暂时使用直接上传，后续可以集成裁剪组件
-  uni.showToast({ title: '裁剪功能开发中，暂时直接上传', icon: 'none' })
-  await uploadAvatarToServer(filePath)
 }
 
 // 生日选择

@@ -1,0 +1,27 @@
+---
+doc_type: feature-checklist
+feature_slug: dashboard-realtime
+status: in-progress
+---
+
+# 仪表盘实时数据 - 验收清单
+
+## 后端改动
+- [x] `statService.ts` - `DashboardOverview` 接口增加 `pendingTasks` 和 `recentOrders` 字段
+- [x] `statService.ts` - `getDashboardOverview` 增加 4 个订单状态 count 查询
+- [x] `statService.ts` - `getDashboardOverview` 增加最近 5 条订单查询
+
+## 前端改动
+- [x] `statistics.ts` - `DashboardOverview` 类型增加 `pendingTasks` 和 `recentOrders`
+- [x] `dashboard/index.vue` - `pendingTasks` 从 const 改为 ref，初始 count 为 0
+- [x] `dashboard/index.vue` - `recentOrders` 删除硬编码数据，改为空数组
+- [x] `dashboard/index.vue` - `loadDashboardData` 接入 `pendingTasks` 和 `recentOrders` 数据
+- [x] `dashboard/index.vue` - 金额显示改为 `.toFixed(2)` 格式化
+- [x] 删除废弃的 `loadPendingTasks` 空函数
+
+## 验收标准
+- [ ] 待处理事项显示真实 count 值
+- [ ] 最近订单显示真实订单数据
+- [ ] 点击"去处理"跳转正确
+- [ ] 数据为空时显示正常（0 或空表格）
+- [ ] API 失败时有错误提示

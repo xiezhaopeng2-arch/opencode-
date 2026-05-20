@@ -35,11 +35,11 @@ export class AutoStatusTransitionService {
     this.isRunning = true;
 
     // 立即执行一次
-    this.processAutoTransitions();
+    void this.processAutoTransitions();
 
     // 设置定时任务
     this.intervalId = setInterval(() => {
-      this.processAutoTransitions();
+      void this.processAutoTransitions();
     }, intervalMs);
   }
 
@@ -84,9 +84,9 @@ export class AutoStatusTransitionService {
 
       console.log(`自动化状态转换处理完成: 超时订单 ${timeoutProcessed} 个，错误 ${errors.length} 个`);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('处理自动化状态转换失败:', error);
-      errors.push(error.message);
+      errors.push(error instanceof Error ? error.message : '未知错误');
     }
 
     return { timeoutProcessed, errors };
@@ -147,16 +147,16 @@ export class AutoStatusTransitionService {
             console.log(`订单 ${order.orderNo} 超时自动取消成功`);
           }
 
-        } catch (error: any) {
-          const errorMsg = `处理订单 ${order.orderNo} 超时失败: ${error.message}`;
+        } catch (error: unknown) {
+          const errorMsg = `处理订单 ${order.orderNo} 超时失败: ${error instanceof Error ? error.message : '未知错误'}`;
           console.error(errorMsg);
           errors.push(errorMsg);
         }
       }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('查找超时订单失败:', error);
-      errors.push(error.message);
+      errors.push(error instanceof Error ? error.message : '未知错误');
     }
 
     return { processed, errors };

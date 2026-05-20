@@ -1,6 +1,6 @@
 import Router from 'koa-router';
 import { orderStateMachineController } from '../controllers/orderStateMachineController';
-import { userAuth } from '../middlewares/auth';
+import { userAuth, auth, adminAuth } from '../middlewares/auth';
 
 const router = new Router();
 
@@ -20,6 +20,6 @@ router.get('/:id/validate-transition', auth, orderStateMachineController.validat
 router.get('/state-transition-graph', orderStateMachineController.getStateTransitionGraph);
 
 // 管理员状态转换接口（需要管理员权限）
-router.post('/:id/admin-transition', auth, orderStateMachineController.adminTransition);
+router.post('/:id/admin-transition', adminAuth, orderStateMachineController.adminTransition);
 
 export default router;

@@ -1,6 +1,7 @@
 import { Context } from 'koa';
 import { validationResult } from 'express-validator';
 import { prisma } from '../utils/prisma';
+import { Prisma } from '@prisma/client';
 import { NewUserCouponService } from '../services/newUserCouponService';
 import { CouponLimitService } from '../services/couponLimitService';
 import { success, fail } from '../utils/response';
@@ -270,9 +271,9 @@ export const applyCouponToOrder = async (ctx: Context) => {
        order: result.order,
        message: '优惠券应用成功'
      });
-   } catch (error: any) {
+   } catch (error: unknown) {
      console.error('应用优惠券失败:', error);
-     fail(ctx, error.message || '应用优惠券失败', 400);
+      fail(ctx, error instanceof Error ? error.message : '应用优惠券失败', 400);
    }
 };
 
@@ -362,9 +363,9 @@ export const removeCouponFromOrder = async (ctx: Context) => {
        order: result,
        message: '优惠券移除成功'
      });
-   } catch (error: any) {
+   } catch (error: unknown) {
      console.error('移除优惠券失败:', error);
-     fail(ctx, error.message || '移除优惠券失败', 400);
+      fail(ctx, error instanceof Error ? error.message : '移除优惠券失败', 400);
    }
 };
 
@@ -396,7 +397,8 @@ export const createCoupon = async (ctx: Context) => {
       status,
       pointsRequired = 0,
       isExchangeable = false,
-      exchangeLimit = 0
+      exchangeLimit = 0,
+      shippingLimit = 0
     } = body;
 
     // 生成优惠券码
@@ -418,6 +420,7 @@ export const createCoupon = async (ctx: Context) => {
         exchangeLimit,
         usedCount: 0,
         exchangedCount: 0,
+        shippingLimit,
       },
     });
 
@@ -425,9 +428,9 @@ export const createCoupon = async (ctx: Context) => {
       data: coupon,
       message: '优惠券创建成功'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('创建优惠券失败:', error);
-    fail(ctx, error.message || '创建优惠券失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '创建优惠券失败', 500);
   }
 };
 
@@ -462,7 +465,8 @@ export const updateCoupon = async (ctx: Context) => {
       status,
       pointsRequired,
       isExchangeable,
-      exchangeLimit
+      exchangeLimit,
+      shippingLimit
     } = body;
 
     // 检查优惠券是否存在
@@ -488,6 +492,7 @@ export const updateCoupon = async (ctx: Context) => {
         pointsRequired,
         isExchangeable,
         exchangeLimit,
+        shippingLimit,
       },
     });
 
@@ -495,9 +500,9 @@ export const updateCoupon = async (ctx: Context) => {
       data: coupon,
       message: '优惠券更新成功'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('更新优惠券失败:', error);
-    fail(ctx, error.message || '更新优惠券失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '更新优惠券失败', 500);
   }
 };
 
@@ -535,9 +540,9 @@ export const deleteCoupon = async (ctx: Context) => {
     success(ctx, {
       message: '优惠券删除成功'
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('删除优惠券失败:', error);
-    fail(ctx, error.message || '删除优惠券失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '删除优惠券失败', 500);
   }
 };
 
@@ -546,7 +551,7 @@ export const getCouponList = async (ctx: Context) => {
   try {
     const { page = 1, pageSize = 10, status, isExchangeable } = ctx.query;
 
-    const where: any = {};
+    const where: Prisma.CouponWhereInput = {};
     
     if (status) {
       where.status = status === '1' ? 'active' : 'inactive';
@@ -575,9 +580,9 @@ export const getCouponList = async (ctx: Context) => {
         totalPages: Math.ceil(total / parseInt(pageSize as string)),
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('获取优惠券列表失败:', error);
-    fail(ctx, error.message || '获取优惠券列表失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '获取优惠券列表失败', 500);
   }
 };
 
@@ -611,9 +616,9 @@ export const issueNewUserCoupons = async (ctx: Context) => {
       message: result.message,
       data: result.coupons
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('新人券发放失败:', error);
-    fail(ctx, error.message || '新人券发放失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '新人券发放失败', 500);
   }
 };
 
@@ -639,9 +644,9 @@ export const checkAcquireLimit = async (ctx: Context) => {
     success(ctx, {
       data: result
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('检查领取限制失败:', error);
-    fail(ctx, error.message || '检查领取限制失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '检查领取限制失败', 500);
   }
 };
 
@@ -690,9 +695,9 @@ export const getUserAcquireRecords = async (ctx: Context) => {
     success(ctx, {
       data: records
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('获取领取记录失败:', error);
-    fail(ctx, error.message || '获取领取记录失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '获取领取记录失败', 500);
   }
 };
 
@@ -716,9 +721,9 @@ export const getUserNewUserCoupons = async (ctx: Context) => {
     success(ctx, {
       data: coupons
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('获取新人券失败:', error);
-    fail(ctx, error.message || '获取新人券失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '获取新人券失败', 500);
   }
 };
 
@@ -744,8 +749,8 @@ export const getUserAcquireStats = async (ctx: Context) => {
     success(ctx, {
       data: stats
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('获取领取统计失败:', error);
-    fail(ctx, error.message || '获取领取统计失败', 500);
+     fail(ctx, error instanceof Error ? error.message : '获取领取统计失败', 500);
   }
 };

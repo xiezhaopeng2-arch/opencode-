@@ -69,7 +69,7 @@ describe('核心用户链路测试 - 交易闭环', () => {
   describe('链路1: 用户登录', () => {
     it('should: 微信登录返回用户信息和token', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
-      mockPrisma.user.create.mockResolvedValue(mockUser);
+      mockPrisma.user.create.mockResolvedValue(mockUser as any);
       
       const result = await authService.wxLogin('test_code');
       
@@ -82,7 +82,7 @@ describe('核心用户链路测试 - 交易闭环', () => {
 
   describe('链路2: 商品浏览', () => {
     it('should: 获取商品列表成功', async () => {
-      mockPrisma.product.findMany.mockResolvedValue([mockProduct]);
+      mockPrisma.product.findMany.mockResolvedValue([mockProduct] as any);
       mockPrisma.product.count.mockResolvedValue(1);
       
       const result = await productService.getProducts({
@@ -96,7 +96,7 @@ describe('核心用户链路测试 - 交易闭环', () => {
     });
 
     it('should: 获取商品详情成功', async () => {
-      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct as any);
       
       const result = await productService.getProductById(1);
       
@@ -117,9 +117,9 @@ describe('核心用户链路测试 - 交易闭环', () => {
 
   describe('链路3: 购物车操作', () => {
     it('should: 添加商品到购物车', async () => {
-      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct as any);
       mockPrisma.cart.findFirst.mockResolvedValue(null);
-      mockPrisma.cart.create.mockResolvedValue({ id: 1, userId: 1, productId: 1, quantity: 2 });
+      mockPrisma.cart.create.mockResolvedValue({ id: 1, userId: 1, productId: 1, quantity: 2, skuId: null, selected: true, createdAt: new Date(), updatedAt: new Date() } as any);
       
       const result = await cartService.addToCart(1, 1, null, 2);
       
@@ -128,7 +128,7 @@ describe('核心用户链路测试 - 交易闭环', () => {
     });
 
     it('should: 库存不足时无法加购', async () => {
-      mockPrisma.product.findUnique.mockResolvedValue({ ...mockProduct, stock: 0 });
+      mockPrisma.product.findUnique.mockResolvedValue({ ...mockProduct, stock: 0 } as any);
       
       await expect(
         cartService.addToCart(1, 1, null, 999)
@@ -148,14 +148,14 @@ describe('核心用户链路测试 - 交易闭环', () => {
 
   describe('链路4: 订单创建与支付', () => {
     it('should: 创建订单成功', async () => {
-      mockPrisma.userAddress.findFirst.mockResolvedValue({ id: 1, userId: 1 });
-      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
+      mockPrisma.userAddress.findFirst.mockResolvedValue({ id: 1, userId: 1 } as any);
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct as any);
       mockPrisma.order.create.mockResolvedValue({ 
         id: 1, 
         orderNo: 'ORDER123', 
         totalAmount: 100 
-      });
-      mockPrisma.orderItem.createMany.mockResolvedValue({ count: 1 });
+      } as any);
+      mockPrisma.orderItem.createMany.mockResolvedValue({ count: 1 } as any);
       
       const result = await orderService.createOrder(1, {
         addressId: 1,
@@ -169,14 +169,14 @@ describe('核心用户链路测试 - 交易闭环', () => {
     });
 
     it('should: 订单金额正确计算', async () => {
-      mockPrisma.userAddress.findFirst.mockResolvedValue({ id: 1, userId: 1 });
-      mockPrisma.product.findUnique.mockResolvedValue(mockProduct);
+      mockPrisma.userAddress.findFirst.mockResolvedValue({ id: 1, userId: 1 } as any);
+      mockPrisma.product.findUnique.mockResolvedValue(mockProduct as any);
       mockPrisma.order.create.mockResolvedValue({ 
         id: 1, 
         orderNo: 'ORDER123', 
         totalAmount: 180 // 90 * 2
-      });
-      mockPrisma.orderItem.createMany.mockResolvedValue({ count: 1 });
+      } as any);
+      mockPrisma.orderItem.createMany.mockResolvedValue({ count: 1 } as any);
       
       const order = await orderService.createOrder(1, {
         addressId: 1,
@@ -193,13 +193,18 @@ describe('核心用户链路测试 - 交易闭环', () => {
       mockPrisma.order.findUnique.mockResolvedValue({ 
         id: 1, 
         status: 2, // PENDING_SHIP
-        userId: 1 
-      });
+        userId: 1,
+        phone: '13800138000',
+        orderNo: 'ORDER123',
+        totalAmount: 100,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
       mockPrisma.order.update.mockResolvedValue({ 
         id: 1, 
         status: 3, // PENDING_RECEIVE
         expressNo: 'SF123456789'
-      });
+      } as any);
       
       const result = await orderService.adminShipOrder(1, 1, 'SF123456789');
       
@@ -211,8 +216,13 @@ describe('核心用户链路测试 - 交易闭环', () => {
       mockPrisma.order.findUnique.mockResolvedValue({ 
         id: 999, 
         status: 1, // PENDING_PAYMENT
-        userId: 1 
-      });
+        userId: 1,
+        phone: '13800138000',
+        orderNo: 'ORDER999',
+        totalAmount: 100,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
       
       await expect(
         orderService.adminShipOrder(999, 1, 'SF123456789')
@@ -223,12 +233,17 @@ describe('核心用户链路测试 - 交易闭环', () => {
       mockPrisma.order.findUnique.mockResolvedValue({ 
         id: 1, 
         status: 3, // PENDING_RECEIVE
-        userId: 1 
-      });
+        userId: 1,
+        phone: '13800138000',
+        orderNo: 'ORDER123',
+        totalAmount: 100,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
       mockPrisma.order.update.mockResolvedValue({ 
         id: 1, 
         status: 4 // COMPLETED
-      });
+      } as any);
       
       const result = await orderService.confirmReceive(1, 1);
       
@@ -242,7 +257,7 @@ describe('核心用户链路测试 - 交易闭环', () => {
       // 这个测试需要模拟积分计算，但orderService没有calculateOrderPoints方法
       // 我们测试积分服务
       const { pointService } = await import('../src/services/pointService');
-      mockPrisma.user.findUnique.mockResolvedValue({ id: 1, points: 100 });
+      mockPrisma.user.findUnique.mockResolvedValue({ id: 1, points: 100 } as any);
       
       const userPoints = await pointService.getBalance(1);
       expect(typeof userPoints).toBe('number');
@@ -251,11 +266,21 @@ describe('核心用户链路测试 - 交易闭环', () => {
 });
 
 describe('高风险契约测试', () => {
+  const testProduct = {
+    id: 1,
+    name: '测试商品',
+    price: 100,
+    salePrice: 90,
+    stock: 100,
+    status: 1,
+    images: '["http://example.com/image.jpg"]',
+  };
+
   describe('库存并发', () => {
     it('should: 减库存时扣减成功', async () => {
       // productService没有decreaseStock方法，库存扣减在订单创建时处理
       // 我们测试订单创建时的库存检查
-      mockPrisma.product.findUnique.mockResolvedValue({ ...mockProduct, stock: 10 });
+      mockPrisma.product.findUnique.mockResolvedValue({ ...testProduct, stock: 10 } as any);
       
       const product = await productService.getProductById(1);
       expect(product.stock).toBeGreaterThanOrEqual(1);
@@ -267,8 +292,13 @@ describe('高风险契约测试', () => {
       mockPrisma.order.findUnique.mockResolvedValue({ 
         id: 1, 
         status: 2, // PENDING_SHIP (已支付)
-        userId: 1 
-      });
+        userId: 1,
+        phone: '13800138000',
+        orderNo: 'ORDER123',
+        totalAmount: 100,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
       
       await expect(
         orderService.payOrder(1, 1, 1)
@@ -280,8 +310,14 @@ describe('高风险契约测试', () => {
     it('should: 订单金额不能被篡改', async () => {
       mockPrisma.order.findUnique.mockResolvedValue({ 
         id: 1, 
-        totalAmount: 100 
-      });
+        totalAmount: 100,
+        status: 2,
+        userId: 1,
+        phone: '13800138000',
+        orderNo: 'ORDER123',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
       
       const order = await orderService.getOrderById(1, 1);
       expect(order.totalAmount).toBeGreaterThanOrEqual(0);

@@ -1,0 +1,54 @@
+slug: cms-advanced-pages
+date: 2026-05-12
+title: CMS高级管理页面
+status: done
+version: 1.0
+created: 2026-05-12
+
+checklist:
+  - section: 数据库设计
+    items:
+      - [x] 创建MemberLevel表
+      - [x] 创建OperationLog表
+      - [x] 确认ProductSku表结构
+      - [x] 确认Admin表结构
+      - [x] 编写数据库迁移脚本
+
+  - section: 后端API
+    items:
+      - [x] 实现SKU管理接口
+      - [x] 实现会员管理接口
+      - [x] 实现管理员管理接口
+      - [x] 实现操作日志接口
+      - [x] 编写单元测试
+
+  - section: SKU管理页面
+    items:
+      - [x] 创建SKU管理页面（sku.vue）
+      - [x] 实现SKU列表展示
+      - [x] 实现SKU表单对话框
+      - [x] 实现SKU规格管理
+      - [x] 实现SKU库存管理
+
+  - section: 会员管理页面
+    items:
+      - [x] 创建会员管理页面（member.vue）
+      - [x] 实现会员等级列表
+      - [x] 实现会员等级表单
+      - [x] 实现会员权益配置
+      - [x] 实现会员统计功能
+
+  - section: 管理员管理页面
+    items:
+      - [x] 创建管理员管理页面（admin.vue）
+      - [x] 实现管理员列表展示
+      - [x] 实现管理员表单对话框
+      - [x] 实现角色权限分配
+      - [x] 实现操作日志查看
+
+  - section: 集成测试
+    items:
+      - [x] 前后端集成测试
+      - [x] 页面功能测试
+      - [x] 权限控制测试
+      - [x] 用户验收测试

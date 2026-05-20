@@ -272,8 +272,9 @@ const loadData = async () => {
     
     product.value = detailRes
     recommendProducts.value = processedRecommend
-  } catch (e: any) {
-    uni.showToast({ title: e.message || '加载失败', icon: 'none' })
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : '加载失败'
+    uni.showToast({ title: message, icon: 'none' })
   }
 }
 
@@ -283,7 +284,7 @@ const fetchUserCoupons = async () => {
     try {
       const res = await getUserAvailableCoupons(userId.value)
       // 这里我们不直接使用结果，因为优惠券选择器会自己获取
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('获取用户优惠券失败:', e)
     }
   }
@@ -337,7 +338,7 @@ const onFavorite = () => {
 
 // 客服
 const onService = () => {
-  uni.showToast({ title: '客服功能开发中', icon: 'none' })
+  uni.navigateTo({ url: '/pages/customer-service/index' })
 }
 
 // 购物车
@@ -368,8 +369,9 @@ const onAddCart = async () => {
     uni.showToast({ title: '加入购物车成功', icon: 'success' })
     
     // 更新购物车数量显示（如果有购物车图标）
-  } catch (error: any) {
-    uni.showToast({ title: error.message || '加入购物车失败', icon: 'none' })
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : '加入购物车失败'
+    uni.showToast({ title: message, icon: 'none' })
   }
 }
 

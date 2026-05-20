@@ -10,8 +10,8 @@ export const orderTimeoutController = {
     try {
       const result = await orderTimeoutService.manualTimeoutCheck();
       success(ctx, result, '超时订单检查完成');
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -34,8 +34,8 @@ export const orderTimeoutController = {
       
       const stats = await orderTimeoutService.getTimeoutStats(start, end);
       success(ctx, stats);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -52,8 +52,8 @@ export const orderTimeoutController = {
       );
       
       success(ctx, logs);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -95,8 +95,8 @@ export const orderTimeoutController = {
         remainingMinutes: remainingTime ? Math.floor(remainingTime / (1000 * 60)) : null,
         remainingSeconds: remainingTime ? Math.floor((remainingTime % (1000 * 60)) / 1000) : null,
       });
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 
@@ -135,8 +135,8 @@ export const orderTimeoutController = {
         failed: failCount,
         details: results,
       }, `批量取消完成：成功${successCount}个，失败${failCount}个`);
-    } catch (e: any) {
-      fail(ctx, e.message);
+    } catch (e: unknown) {
+      fail(ctx, e instanceof Error ? e.message : '操作失败');
     }
   },
 };

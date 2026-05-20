@@ -3,7 +3,7 @@
     <!-- 数据统计卡片 -->
     <el-row :gutter="20" class="stat-cards">
       <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="hover" class="stat-card clickable" @click="handleCardClick('orders')">
           <div class="stat-content">
             <div class="stat-icon" style="background-color: #409eff">
               <el-icon size="28"><ShoppingCart /></el-icon>
@@ -16,7 +16,7 @@
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="hover" class="stat-card clickable" @click="handleCardClick('sales')">
           <div class="stat-content">
             <div class="stat-icon" style="background-color: #67c23a">
               <el-icon size="28"><Money /></el-icon>
@@ -29,7 +29,7 @@
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="hover" class="stat-card clickable" @click="handleCardClick('users')">
           <div class="stat-content">
             <div class="stat-icon" style="background-color: #e6a23c">
               <el-icon size="28"><User /></el-icon>
@@ -42,7 +42,7 @@
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="hover" class="stat-card clickable" @click="handleCardClick('products')">
           <div class="stat-content">
             <div class="stat-icon" style="background-color: #f56c6c">
               <el-icon size="28"><Goods /></el-icon>
@@ -110,7 +110,7 @@
             <el-table-column prop="buyer" label="买家" width="100" />
             <el-table-column prop="amount" label="金额">
               <template #default="{ row }">
-                ¥{{ row.amount }}
+                ¥{{ row.amount.toFixed(2) }}
               </template>
             </el-table-column>
             <el-table-column prop="status" label="状态">
@@ -172,20 +172,24 @@ const loadDashboardData = async () => {
     trends.salesTrend = data.trends.salesTrend
     trends.userTrend = data.trends.userTrend
     
-    // 更新待处理事项（从API获取真实数据）
-    await loadPendingTasks()
+    // 更新待处理事项
+    if (data.pendingTasks) {
+      pendingTasks.value[0].count = data.pendingTasks.pendingPay
+      pendingTasks.value[1].count = data.pendingTasks.pendingShip
+      pendingTasks.value[2].count = data.pendingTasks.refunding
+      pendingTasks.value[3].count = data.pendingTasks.lowStock
+    }
+    
+    // 更新最近订单
+    if (data.recentOrders) {
+      recentOrders.value = data.recentOrders
+    }
   } catch (error) {
     console.error('加载Dashboard数据失败:', error)
     ElMessage.error('加载Dashboard数据失败')
   } finally {
     loading.value = false
   }
-}
-
-// 加载待处理事项
-const loadPendingTasks = async () => {
-  // 这里可以调用订单API获取待处理事项
-  // 暂时保持硬编码数据，后续可以扩展
 }
 
 // 快捷操作
@@ -198,41 +202,40 @@ const quickActions = [
 ]
 
 // 待处理事项
-const pendingTasks = [
-  { id: 1, name: '待付款订单', count: 12, icon: 'Wallet', path: '/order/list?status=1' },
-  { id: 2, name: '待发货订单', count: 8, icon: 'Box', path: '/order/list?status=2' },
-  { id: 3, name: '待处理退款', count: 3, icon: 'RefreshLeft', path: '/order/list?status=5' },
-  { id: 4, name: '库存预警', count: 5, icon: 'Warning', path: '/product/list' },
-]
-
-// 最近订单
-const recentOrders = ref([
-  { orderNo: '202403150001', buyer: '张三', amount: '299.00', status: 2 },
-  { orderNo: '202403150002', buyer: '李四', amount: '158.00', status: 1 },
-  { orderNo: '202403150003', buyer: '王五', amount: '89.00', status: 3 },
-  { orderNo: '202403150004', buyer: '赵六', amount: '456.00', status: 2 },
+const pendingTasks = ref([
+  { id: 1, name: '待付款订单', count: 0, icon: 'Wallet', path: '/order/list?status=1' },
+  { id: 2, name: '待发货订单', count: 0, icon: 'Box', path: '/order/list?status=2' },
+  { id: 3, name: '待处理退款', count: 0, icon: 'RefreshLeft', path: '/order/list?status=6' },
+  { id: 4, name: '库存预警', count: 0, icon: 'Warning', path: '/product/list' },
 ])
 
-// 订单状态类型
-function getStatusType(status: number) {
-  const types: Record<number, string> = {
+// 最近订单
+const recentOrders = ref<Array<{ orderNo: string; buyer: string; amount: number; status: number }>>([])
+
+// 订单状态类型（与订单列表页保持一致）
+function getStatusType(status: number): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
+  const types: Record<number, 'primary' | 'success' | 'warning' | 'info' | 'danger'> = {
     1: 'warning',
     2: 'primary',
-    3: 'success',
-    4: 'info',
-    5: 'danger',
+    3: 'info',
+    4: 'success',
+    5: 'info',
+    6: 'warning',
+    7: 'info',
   }
   return types[status] || 'info'
 }
 
-// 订单状态文本
+// 订单状态文本（与订单列表页保持一致）
 function getStatusText(status: number) {
   const texts: Record<number, string> = {
     1: '待付款',
     2: '待发货',
-    3: '已完成',
-    4: '已取消',
-    5: '退款中',
+    3: '待收货',
+    4: '已完成',
+    5: '已取消',
+    6: '退款中',
+    7: '已退款',
   }
   return texts[status] || '未知'
 }
@@ -245,6 +248,19 @@ function handleAction(action: any) {
 // 处理待办任务
 function handleTask(task: any) {
   router.push(task.path)
+}
+
+// 统计卡片点击跳转
+function handleCardClick(cardType: string) {
+  const routes: Record<string, string> = {
+    orders: '/order/list?date=today',
+    sales: '/sales/detail',
+    users: '/user/list?date=today',
+    products: '/product/list?status=on_sale',
+  }
+  if (routes[cardType]) {
+    router.push(routes[cardType])
+  }
 }
 
 // 组件挂载时加载数据
@@ -261,6 +277,16 @@ onMounted(() => {
 
   .stat-card {
     margin-bottom: 20px;
+
+    &.clickable {
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      }
+    }
 
     .stat-content {
       display: flex;

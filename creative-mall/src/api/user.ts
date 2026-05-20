@@ -119,10 +119,16 @@ export const emailRegister = (data: {
   return post<LoginResponse>('/api/auth/email-register', data)
 }
 
-// 重置密码（简化版，无需验证码）
-export const resetPassword = (data: { 
-  email: string; 
-  newPassword: string 
+// 发送密码重置验证码
+export const sendResetCode = (data: { email: string }) => {
+  return post<{ message: string }>('/api/auth/send-reset-code', data)
+}
+
+// 重置密码（需要验证码）
+export const resetPassword = (data: {
+  email: string;
+  newPassword: string;
+  verificationCode: string;
 }) => {
   return post<{ message: string }>('/api/auth/reset-password', data)
 }

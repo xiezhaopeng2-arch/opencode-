@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 import { PaymentStatus } from '@prisma/client';
 import { payService } from './payService';
@@ -157,7 +158,7 @@ export const paymentService = {
   /**
    * 记录支付日志
    */
-  async logPayment(orderId: number, action: string, data: any) {
+  async logPayment(orderId: number, action: string, data: unknown) {
     try {
       // 这里可以添加支付日志记录逻辑
       // 可以创建一个支付日志表来记录支付操作
@@ -204,7 +205,7 @@ export const paymentService = {
    */
   async getPaymentStats(startDate?: Date, endDate?: Date) {
     try {
-      const where: any = {};
+      const where: Prisma.PaymentWhereInput = {};
       
       if (startDate || endDate) {
         where.createdAt = {};
@@ -223,7 +224,17 @@ export const paymentService = {
         },
       });
 
-      const result: any = {
+      const result: {
+        total: number;
+        totalAmount: number;
+        pending: number;
+        processing: number;
+        success: number;
+        failed: number;
+        expired: number;
+        refunded: number;
+        successAmount: number;
+      } = {
         total: 0,
         totalAmount: 0,
         pending: 0,

@@ -54,7 +54,7 @@ export class OrderStateMachineService {
       // 验证是否可以执行转换
       if (!stateMachine.canTransition(event)) {
         const availableTransitions = stateMachine.getAvailableTransitions();
-        const availableEvents = availableTransitions.map(t => this.stateMachineManager.getAllTransitions().find(trans => trans.event === event)?.event).filter(Boolean);
+        const availableEvents = availableTransitions.map(_t => this.stateMachineManager.getAllTransitions().find(trans => trans.event === event)?.event).filter(Boolean);
         throw new Error(`当前状态 ${currentStatus} 无法执行事件 ${event}。可用事件: ${availableEvents.join(', ')}`);
       }
 

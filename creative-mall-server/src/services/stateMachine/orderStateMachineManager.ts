@@ -31,7 +31,7 @@ export class OrderStateMachineManager {
       const stateMachine = new OrderStateMachine(orderId, initialState, this.transitions);
       this.stateMachines.set(orderId, stateMachine);
     }
-    return this.stateMachines.get(orderId)!;
+    return this.stateMachines.get(orderId);
   }
 
   /**
@@ -66,7 +66,7 @@ export class OrderStateMachineManager {
     }
 
     // 更新所有现有状态机的转换规则
-    this.stateMachines.forEach(stateMachine => {
+    this.stateMachines.forEach(_stateMachine => {
       // 这里需要重新初始化状态机的转换规则
       // 由于状态机内部的转换规则是私有的，我们需要重新创建状态机
       // 在实际应用中，可能需要更复杂的机制来更新转换规则

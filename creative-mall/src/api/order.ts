@@ -107,8 +107,24 @@ export const confirmOrder = (id: number) => {
 }
 
 // 申请退款
-export const refundOrder = (id: number, reason: string) => {
-  return post<void>(`/api/orders/${id}/refund`, { reason })
+export const refundOrder = (id: number, data: { reason: string; refundAmount?: number; refundDesc?: string; applyType?: string }) => {
+  return post<{ orderId: number; refundNo: string; refundAmount: string; status: string; applyTime: string }>(`/api/orders/${id}/refund`, data)
+}
+
+// 查询退款状态
+export const getRefundStatus = (id: number) => {
+  return get<{
+    orderId: number; orderNo: string; refundNo: string;
+    refundAmount: string; payAmount: string; refundReason: string;
+    refundDesc: string; status: string; statusText: string;
+    applyTime: string; auditTime: string | null; auditRemark: string | null;
+    refundTime: string | null;
+  }>(`/api/orders/${id}/refund/status`)
+}
+
+// 查询退款详情
+export const getRefundDetail = (id: number) => {
+  return get<any>(`/api/orders/${id}/refund/detail`)
 }
 
 // 统一导出
@@ -122,5 +138,7 @@ export const orderApi = {
   payOrder,
   confirmOrder,
   refundOrder,
+  getRefundStatus,
+  getRefundDetail,
   getAddresses
 }

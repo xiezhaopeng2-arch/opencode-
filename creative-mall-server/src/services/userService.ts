@@ -1,4 +1,4 @@
-import { User, UserAddress } from '@prisma/client';
+import { Prisma, User, UserAddress } from '@prisma/client';
 import { prisma } from '../utils/prisma';
 
 export interface UpdateProfileData {
@@ -207,7 +207,7 @@ export const userService = {
    * 获取用户列表（管理员）
    */
   async getList(params: UserListParams): Promise<UserListResponse> {
-    const where: any = {};
+    const where: Prisma.UserWhereInput = {};
     if (params.keyword) {
       where.OR = [
         { nickname: { contains: params.keyword } },
