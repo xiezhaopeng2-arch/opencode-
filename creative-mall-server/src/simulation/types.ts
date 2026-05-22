@@ -1,3 +1,15 @@
+export interface AiInsightJson {
+  userValueScore: number
+  swot: {
+    strengths: string[]
+    weaknesses: string[]
+    opportunities: string[]
+    threats: string[]
+  }
+  recommendedPricing: string
+  growthStrategy: string
+}
+
 export interface Persona {
   id?: number
   name: string
@@ -11,7 +23,7 @@ export interface Persona {
   buyProbability: number
   returnRate: number
   categoryPrefs: Record<string, number>
-  aiInsight?: string
+  aiInsight?: AiInsightJson | string
 }
 
 export interface BaselineMetric {

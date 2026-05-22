@@ -1,6 +1,7 @@
 import { initDB, insert, queryAll, update } from '../db'
-import type { Proposal, Persona, WeakSpot, BaselineReport } from '../types'
+import type { Proposal, Persona, WeakSpot, BaselineReport, AiInsightJson } from '../types'
 import { getBaselineFromDB } from './personaService'
+import { FALLBACK_INSIGHTS } from './aiEnrichService'
 
 // ==================== AI 轻量封装 ====================
 
@@ -37,11 +38,25 @@ async function callAi(prompt: string, system: string, timeoutMs = 30000): Promis
 
 // ==================== 画像AI解读 ====================
 
+// 静态画像解读兜底（基于真实3-4月POS数据，结构化版本）
+// 注意：FALLBACK_INSIGHTS 已迁移到 aiEnrichService.ts，本文件保留仅作兼容引用
+
 export async function enrichPersonasWithAiInsights(): Promise<void> {
   const base = await getBaselineFromDB()
   if (!base || base.personas.length === 0) return
-  
-  // 并行调用 AI，大幅提升速度
+
+  const apiKey = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY
+  if (!apiKey) {
+    console.warn('[Simulation] LLM_API_KEY 未配置，使用静态画像解读兜底')
+    for (const p of base.personas) {
+      const fallback = FALLBACK_INSIGHTS[p.name]
+      if (fallback) {
+        update('UPDATE user_personas SET ai_insight = ? WHERE name = ?', [JSON.stringify(fallback), p.name])
+      }
+    }
+    return
+  }
+
   const promises = base.personas.map(async (p) => {
     const prompt = `请分析这个消费者画像的行为特征和商业价值：
 画像名称：${p.name}
@@ -56,9 +71,16 @@ export async function enrichPersonasWithAiInsights(): Promise<void> {
 
 请给出：1.一句话画像定位 2.核心消费驱动力 3.最佳触达策略 4.需要避免的运营动作`
     const insight = await callAi(prompt, '你是一个商业数据分析师，擅长通过交易数据理解消费者行为。请用简洁的中文回答。', 20000)
-    if (insight) update('UPDATE user_personas SET ai_insight = ? WHERE name = ?', [insight, p.name])
+    if (insight && insight.length > 10) {
+      update('UPDATE user_personas SET ai_insight = ? WHERE name = ?', [insight, p.name])
+    } else {
+      const fallback = FALLBACK_INSIGHTS[p.name]
+      if (fallback) {
+        update('UPDATE user_personas SET ai_insight = ? WHERE name = ?', [JSON.stringify(fallback), p.name])
+      }
+    }
   })
-  
+
   await Promise.allSettled(promises)
 }
 

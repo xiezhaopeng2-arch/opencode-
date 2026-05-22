@@ -1,5 +1,17 @@
 import request from '../request'
 
+export interface AiInsightJson {
+  userValueScore: number
+  swot: {
+    strengths: string[]
+    weaknesses: string[]
+    opportunities: string[]
+    threats: string[]
+  }
+  recommendedPricing: string
+  growthStrategy: string
+}
+
 export interface SimulationPersona {
   id: number
   name: string
@@ -12,7 +24,7 @@ export interface SimulationPersona {
   peakHourStart: number
   peakHourEnd: number
   categoryPrefs: Record<string, number>
-  aiInsight?: string
+  aiInsight?: AiInsightJson | string
 }
 
 export interface SimulationWeakSpot {

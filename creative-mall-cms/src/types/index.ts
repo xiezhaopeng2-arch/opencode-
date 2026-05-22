@@ -90,3 +90,29 @@ export interface ApiResponse<T = any> {
   message: string
   data: T
 }
+
+// 画像AI洞察（结构化版本）
+export interface AiInsightJson {
+  userValueScore: number
+  swot: {
+    strengths: string[]
+    weaknesses: string[]
+    opportunities: string[]
+    threats: string[]
+  }
+  recommendedPricing: string
+  growthStrategy: string
+}
+
+// 消费者画像（CMS展示用）
+export interface Persona {
+  id: number
+  name: string
+  avgOrderValue: number
+  priceElasticity: number
+  upt: number
+  avgGrossMargin: number
+  repurchaseRate: number
+  returnRate: number
+  aiInsight?: AiInsightJson | string
+}
