@@ -25,10 +25,17 @@ export interface ProductStatData {
 }
 
 export interface SalesDetailItem {
-  orderNo: string
+  category: string
   productName: string
-  buyer: string
+  unit: string
+  originalPrice: number
+  price: number
+  quantity: number
   amount: number
+  profit: number
+  profitRate: number
+  discount: number
+  promotionFlag: string
   payMethod: string
   createdAt: string
 }

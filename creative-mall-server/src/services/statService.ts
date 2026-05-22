@@ -25,10 +25,17 @@ export interface ProductStatData {
 }
 
 export interface SalesDetailItem {
-  orderNo: string;
+  category: string;
   productName: string;
-  buyer: string;
+  unit: string;
+  originalPrice: number;
+  price: number;
+  quantity: number;
   amount: number;
+  profit: number;
+  profitRate: number;
+  discount: number;
+  promotionFlag: string;
   payMethod: string;
   createdAt: string;
 }
@@ -534,89 +541,44 @@ export const statService = {
     page: number = 1,
     pageSize: number = 20
   ): Promise<SalesDetailResponse> {
-    // 只统计成功交易的订单：已支付且非退款
-    // 状态：2=待发货, 3=待收货, 4=已完成（均为已支付状态）
-    // 排除：1=待付款, 5=已取消, 6=退款中, 7=已退款
-    const whereClause: any = {
-      status: {
-        in: [2, 3, 4],
-      },
-    };
-    
+    // === 只查询 POS 门店数据 ===
+    const posWhere: any = {};
     if (startDate && endDate) {
-      whereClause.createdAt = {
-        gte: startDate,
-        lte: endDate,
-      };
+      posWhere.saleTime = { gte: startDate, lte: endDate };
     }
-
-    // 获取总数
-    const total = await prisma.order.count({ where: whereClause });
-
-    // 计算汇总数据（查询全部匹配订单，不分页）
-    const allOrdersForSummary = await prisma.order.findMany({
-      where: whereClause,
-      select: { payAmount: true },
-    });
-    const totalSales = allOrdersForSummary.reduce((sum, order) => sum + order.payAmount, 0);
-    const orderCount = total;
-    const avgOrderValue = orderCount > 0 ? totalSales / orderCount : 0;
-
-    // 获取订单列表（分页，用于明细表格展示）
-    const orders = await prisma.order.findMany({
-      where: whereClause,
-      orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: {
-        user: {
-          select: {
-            nickname: true,
-          },
-        },
-        items: {
-          select: {
-            productName: true,
-          },
-        },
-      },
+    const posSales = await prisma.posSale.findMany({
+      where: posWhere,
+      orderBy: { saleTime: 'desc' },
     });
 
-    // 计算退款金额（在筛选范围内，只统计已支付订单的退款）
-    const refundWhereClause: any = {
-      status: {
-        in: [6, 7], // 退款中、已退款
-      },
-    };
-    if (startDate && endDate) {
-      refundWhereClause.createdAt = {
-        gte: startDate,
-        lte: endDate,
-      };
-    }
-    const refundOrders = await prisma.order.findMany({
-      where: refundWhereClause,
-      select: {
-        payAmount: true,
-      },
-    });
-    const refundAmount = refundOrders.reduce((sum, order) => sum + order.payAmount, 0);
+    const items: SalesDetailItem[] = posSales.map((pos) => ({
+      category: pos.category,
+      productName: pos.productName,
+      unit: pos.unit || '',
+      originalPrice: pos.originalPrice,
+      price: pos.sellingPrice,
+      quantity: pos.quantity,
+      amount: pos.amount,
+      profit: pos.profit,
+      profitRate: pos.profitRate,
+      discount: pos.discountPercent,
+      promotionFlag: pos.promotionFlag || '',
+      payMethod: pos.transactionType,
+      createdAt: pos.saleTime.toISOString(),
+    }));
 
-    // 计算趋势数据（按颗粒度聚合）
-    const allOrdersForTrend = await prisma.order.findMany({
-      where: whereClause,
-      select: {
-        payAmount: true,
-        createdAt: true,
-      },
-    });
+    // 汇总
+    const totalSales = posSales.reduce((s, p) => s + p.amount, 0);
+    const totalItems = items.length;
+    const refundAmount = posSales
+      .filter(p => p.quantity < 0)
+      .reduce((s, p) => s + p.amount, 0);
 
+    // 趋势数据
     const trendMap = new Map<string, { sales: number; orders: number }>();
-    
-    for (const order of allOrdersForTrend) {
+    for (const pos of posSales) {
       let label: string;
-      const date = order.createdAt;
-      
+      const date = pos.saleTime;
       if (granularity === 'hour') {
         label = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:00`;
       } else if (granularity === 'day') {
@@ -624,72 +586,34 @@ export const statService = {
       } else {
         label = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       }
-      
       if (!trendMap.has(label)) {
         trendMap.set(label, { sales: 0, orders: 0 });
       }
       const existing = trendMap.get(label)!;
-      existing.sales += order.payAmount;
+      existing.sales += pos.amount;
       existing.orders += 1;
     }
 
-    // 按时间排序
     const trend: SalesDetailTrend[] = Array.from(trendMap.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([label, data]) => ({
-        label,
-        sales: data.sales,
-        orders: data.orders,
-      }));
+      .map(([label, data]) => ({ label, sales: data.sales, orders: data.orders }));
 
-    // 格式化明细数据
-    const items: SalesDetailItem[] = orders.map((order) => {
-      const productName = order.items.length > 0 
-        ? order.items.map((item) => item.productName || '未知商品').join(', ')
-        : '未知商品';
-      
-      const payMethodMap: Record<string, string> = {
-        wechat: '微信支付',
-        alipay: '支付宝',
-        card: '卡券支付',
-      };
-      
-      const payTypeMap: Record<number, string> = {
-        1: '微信支付',
-        2: '支付宝',
-        3: '卡券支付',
-      };
-
-      let payMethodStr = '已支付';
-      if (order.paymentMethod) {
-        payMethodStr = payMethodMap[order.paymentMethod] || order.paymentMethod;
-      } else if (order.payType) {
-        payMethodStr = payTypeMap[order.payType] || '其他';
-      }
-      
-      return {
-        orderNo: order.orderNo,
-        productName,
-        buyer: order.user?.nickname || order.receiver || '未知用户',
-        amount: order.payAmount,
-        payMethod: payMethodStr,
-        createdAt: order.createdAt.toISOString(),
-      };
-    });
+    // 分页
+    const pagedItems = items.slice((page - 1) * pageSize, page * pageSize);
 
     return {
       summary: {
         totalSales,
-        orderCount,
-        avgOrderValue,
+        orderCount: totalItems,
+        avgOrderValue: totalItems > 0 ? totalSales / totalItems : 0,
         refundAmount,
       },
       trend,
-      items,
+      items: pagedItems,
       pagination: {
         page,
         pageSize,
-        total,
+        total: totalItems,
       },
     };
   },

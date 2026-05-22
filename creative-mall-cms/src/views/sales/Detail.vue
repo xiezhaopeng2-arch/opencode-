@@ -61,16 +61,43 @@
 
       <!-- 销售明细表格 -->
       <el-table :data="tableData" v-loading="loading" style="width: 100%" border>
-        <el-table-column prop="orderNo" label="订单号" width="180" />
-        <el-table-column prop="productName" label="商品名称" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="buyer" label="买家" width="120" />
-        <el-table-column prop="amount" label="金额" width="120">
+        <el-table-column prop="category" label="类别" width="100" show-overflow-tooltip />
+        <el-table-column prop="productName" label="品名" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="unit" label="单位" width="60" />
+        <el-table-column prop="originalPrice" label="原价" width="80">
           <template #default="{ row }">
-            ¥{{ row.amount.toFixed(2) }}
+            ¥{{ (row.originalPrice || 0).toFixed(2) }}
           </template>
         </el-table-column>
-        <el-table-column prop="payMethod" label="支付方式" width="100" />
-        <el-table-column prop="createdAt" label="下单时间" width="180">
+        <el-table-column prop="price" label="售价" width="80">
+          <template #default="{ row }">
+            ¥{{ (row.price || 0).toFixed(2) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="quantity" label="数量" width="60" align="right" />
+        <el-table-column prop="amount" label="金额" width="100">
+          <template #default="{ row }">
+            ¥{{ (row.amount || 0).toFixed(2) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="profit" label="销售毛利" width="100">
+          <template #default="{ row }">
+            ¥{{ (row.profit || 0).toFixed(2) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="profitRate" label="毛利率%" width="80">
+          <template #default="{ row }">
+            {{ (row.profitRate || 0).toFixed(2) }}%
+          </template>
+        </el-table-column>
+        <el-table-column prop="discount" label="折扣%" width="80">
+          <template #default="{ row }">
+            {{ (row.discount || 0).toFixed(2) }}%
+          </template>
+        </el-table-column>
+        <el-table-column prop="promotionFlag" label="促销标识" width="100" show-overflow-tooltip />
+        <el-table-column prop="payMethod" label="交易方式" width="100" />
+        <el-table-column prop="createdAt" label="交易时间" width="160">
           <template #default="{ row }">
             {{ formatDate(row.createdAt) }}
           </template>

@@ -257,6 +257,32 @@ const routes: RouteRecordRaw[] = [
         ],
       },
       {
+        path: 'simulation',
+        name: 'Simulation',
+        redirect: '/simulation/dashboard',
+        meta: { title: '推演系统', icon: 'TrendCharts' },
+        children: [
+          {
+            path: 'dashboard',
+            name: 'SimulationDashboard',
+            component: () => import('@/views/simulation/dashboard.vue'),
+            meta: { title: '基线概览' },
+          },
+          {
+            path: 'personas',
+            name: 'SimulationPersonas',
+            component: () => import('@/views/simulation/personas.vue'),
+            meta: { title: '画像详情' },
+          },
+          {
+            path: 'proposals',
+            name: 'SimulationProposals',
+            component: () => import('@/views/simulation/proposals.vue'),
+            meta: { title: '推演提案' },
+          },
+        ],
+      },
+      {
         path: 'system',
         name: 'System',
         redirect: '/system/settings',

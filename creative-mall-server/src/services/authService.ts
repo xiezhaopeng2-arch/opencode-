@@ -243,34 +243,37 @@ export const authService = {
   },
 
   /**
-   * 重置密码（简化版，无需验证码）
-   * @param email 邮箱
-   * @param newPassword 新密码
-   * @returns 是否成功
+   * 发送重置密码验证码
+   * @param email 用户邮箱
    */
-  async resetPassword(email: string, newPassword: string): Promise<boolean> {
-    // 查找用户
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      throw new Error('用户不存在');
+  async sendResetCode(email: string): Promise<void> {
+    const code = generateResetCode();
+    const expiresAt = Date.now() + CODE_EXPIRY_MINUTES * 60 * 1000;
+    verificationCodes.set(email, { code, expiresAt });
+    // TODO: 实际项目中应调用邮件服务发送验证码
+    console.log(`[DEV] 重置验证码: ${email} -> ${code}`);
+  },
+
+  /**
+   * 验证重置密码验证码
+   */
+  verifyResetCode(email: string, code: string): void {
+    const stored = verificationCodes.get(email);
+    if (!stored) {
+      throw new Error('验证码未发送或已过期');
     }
-
-    // 加密新密码
-    const saltRounds = 10;
-    const passwordHash = await bcrypt.hash(newPassword, saltRounds);
-
-    // 更新用户密码
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
-    });
-
-    return true;
+    if (Date.now() > stored.expiresAt) {
+      verificationCodes.delete(email);
+      throw new Error('验证码已过期');
+    }
+    if (stored.code !== code) {
+      throw new Error('验证码错误');
+    }
+    verificationCodes.delete(email);
   },
 
   /**
    * 验证用户 token
-   * @param token JWT token
    */
   verifyUser(token: string): { userId: number } {
     return verifyUserToken(token);

@@ -888,6 +888,32 @@ model CardTransaction {
   @@map("card_transactions")
 }
 
+// ==================== 门店POS销售记录表 ====================
+
+model PosSale {
+  id              Int      @id @default(autoincrement())
+  category        String   // 类别
+  productName     String   // 品名
+  unit            String?  // 单位
+  originalPrice   Float    // 原价
+  sellingPrice    Float    // 售价
+  quantity        Int      // 数量（负数为退货）
+  amount          Float    // 金额
+  profit          Float    // 销售毛利
+  profitRate      Float    // 毛利率
+  discountPercent Float    // 折扣%
+  promotionFlag   String?  // 促销标识
+  transactionType String   // 交易方式
+  saleTime        DateTime // 交易时间
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([saleTime])
+  @@index([category])
+  @@index([productName])
+  @@map("pos_sales")
+}
+
 enum PaymentStatus {
   PENDING
   PROCESSING

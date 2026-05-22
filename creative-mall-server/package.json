@@ -12,6 +12,10 @@
     "prisma:studio": "prisma studio",
     "prisma:seed": "ts-node prisma/seed.ts",
     "stats:init": "ts-node scripts/init-stats.ts",
+    "sim:full": "ts-node src/simulation/cli.ts full",
+    "sim:baseline": "ts-node src/simulation/cli.ts baseline",
+    "sim:proposals": "ts-node src/simulation/cli.ts proposals",
+    "sim:report": "ts-node src/simulation/cli.ts report",
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
     "test": "jest"
@@ -40,7 +44,8 @@
     "koa-logger": "^3.2.1",
     "koa-router": "^12.0.1",
     "koa-static": "^5.0.0",
-    "node-cron": "^4.2.1"
+    "node-cron": "^4.2.1",
+    "sql.js": "^1.14.1"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

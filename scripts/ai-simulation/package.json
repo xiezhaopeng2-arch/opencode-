@@ -1,20 +1,22 @@
 {
   "name": "ai-user-simulation",
   "version": "1.0.0",
-  "description": "AI用户画像分析与虚拟下单模拟工具",
+  "description": "AI用户画像分析与虚拟下单模拟工具（数据独立存储，不污染真实数据库）",
   "main": "simulate.ts",
   "scripts": {
     "simulate": "npx ts-node simulate.ts",
-    "simulate:fast": "npx ts-node simulate.ts --use-llm=false --profiles=5 --instances=3"
+    "simulate:fast": "npx ts-node simulate.ts --use-llm=false --profiles=5 --instances=3",
+    "simulate:minimal": "npx ts-node simulate.ts --use-llm=false --profiles=3 --instances=2 --days=3"
   },
   "dependencies": {
-    "axios": "^1.7.0",
-    "openai": "^4.52.0",
-    "dotenv": "^16.4.0"
+    "dotenv": "^16.4.0",
+    "mysql2": "^3.9.0",
+    "sql.js": "^1.10.0"
   },
   "devDependencies": {
     "ts-node": "^10.9.0",
     "typescript": "^5.4.0",
-    "@types/node": "^20.12.0"
+    "@types/node": "^20.12.0",
+    "@types/sql.js": "^1.4.9"
   }
 }

@@ -36,6 +36,8 @@ import adminCardRoutes from './adminCards';
 import adminManageRoutes from './adminManage';
 import adminSkusRoutes from './adminSkus';
 import adminMemberLevelRoutes from './adminMemberLevels';
+import simulationRoutes from '../simulation/routes';
+import { adminAuth } from '../middlewares/auth';
 
 const router = new Router();
 
@@ -145,5 +147,8 @@ router.use(adminSkusRoutes.routes(), adminSkusRoutes.allowedMethods());
 
 // Admin member level routes - /api/admin/members/*
 router.use(adminMemberLevelRoutes.routes(), adminMemberLevelRoutes.allowedMethods());
+
+// Simulation routes - /api/simulation/*
+router.use(simulationRoutes.routes(), simulationRoutes.allowedMethods());
 
 export default router;

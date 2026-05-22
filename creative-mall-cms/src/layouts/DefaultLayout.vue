@@ -66,6 +66,16 @@
           <el-menu-item index="/customer-service/messages">客服消息</el-menu-item>
         </el-sub-menu>
 
+        <el-sub-menu index="simulation">
+          <template #title>
+            <el-icon><TrendCharts /></el-icon>
+            <span>推演系统</span>
+          </template>
+          <el-menu-item index="/simulation/dashboard">基线概览</el-menu-item>
+          <el-menu-item index="/simulation/personas">画像详情</el-menu-item>
+          <el-menu-item index="/simulation/proposals">推演提案</el-menu-item>
+        </el-sub-menu>
+
         <el-sub-menu index="system">
           <template #title>
             <el-icon><Setting /></el-icon>

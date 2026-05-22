@@ -112,6 +112,10 @@ export const request = {
   delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T> {
     return service.delete(url, config) as unknown as Promise<T>
   },
+
+  patch<T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
+    return service.patch(url, data, config) as unknown as Promise<T>
+  },
 }
 
 export { service }
