@@ -262,20 +262,26 @@ const routes: RouteRecordRaw[] = [
           },
         ],
       },
-      {
-        path: 'retail-analysis',
-        name: 'RetailAnalysis',
-        redirect: '/retail-analysis/elasticity',
-        meta: { title: '零售分析', icon: 'TrendCharts' },
-        children: [
-          {
-            path: 'elasticity',
-            name: 'RetailElasticity',
-            component: () => import('@/views/simulation/retail-elasticity.vue'),
-            meta: { title: '品类弹性配置' },
-          },
-        ],
-      },
+{
+          path: 'retail-analysis',
+          name: 'RetailAnalysis',
+          redirect: '/retail-analysis/dashboard',
+          meta: { title: '零售分析', icon: 'TrendCharts' },
+          children: [
+            {
+              path: 'dashboard',
+              name: 'RetailDashboard',
+              component: () => import('@/views/retail/retail-dashboard.vue'),
+              meta: { title: '大盘汇总' },
+            },
+            {
+              path: 'elasticity',
+              name: 'RetailElasticity',
+              component: () => import('@/views/simulation/retail-elasticity.vue'),
+              meta: { title: '品类弹性配置' },
+            },
+          ],
+        },
       {
         path: 'system',
         name: 'System',

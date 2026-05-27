@@ -1,4 +1,5 @@
 import { prisma } from '../utils/prisma';
+import { RETAIL_CONFIG } from '../config/retail-ai.config';
 
 /* ===== 类型定义 ===== */
 
@@ -9,6 +10,7 @@ export interface ABCItem {
   profit: number;
   margin: number;
   quantity: number;
+  avgPrice: number;  // Q18: 平均售价，供降级引擎计算捆绑价
   abcClass: 'A' | 'B' | 'C';
 }
 
@@ -39,6 +41,50 @@ export interface RefundAlert {
   refundRate: number;
 }
 
+export interface CategorySummaryItem {
+  category: string;
+  revenue: number;
+  quantity: number;
+  profit: number;   // Q2: 原生 profit 字段
+  margin: number;  // Q2: profit / revenue * 100
+  returnRate: number;
+}
+
+export interface ProductProfitItem {
+  name: string;
+  category: string;
+  revenue: number;
+  profit: number;
+  quantity: number;
+}
+
+export interface ProductSlowItem {
+  name: string;
+  category: string;
+  revenue: number;
+  quantity: number;
+  score: number;  // Q4: 多维评分
+}
+
+export interface AggregatedSummary {
+  timeRange: { startDate: string; endDate: string };
+  totalGmv: number;
+  actualPaid: number;
+  totalProfit: number;
+  avgMargin: number;
+  totalLineItems: number;  // Q1: 有效销售条目数（近似订单数）
+  refundCount: number;
+  refundAmount: number;
+  refundRate: number;
+  avgOrderValue: number;
+  manualDiscountRate: number;
+  manualDiscountAvgMagnitude: number | null;  // Q10: 平均折扣力度(%)，100=无折扣
+  paymentDistribution: Record<string, number>;  // Q3: 按金额统计
+  categoryBreakdown: CategorySummaryItem[];
+  starProducts: ProductProfitItem[];
+  slowMovingProducts: ProductSlowItem[];
+}
+
 export interface CompressedMatrix {
   startTime: Date;
   endTime: Date;
@@ -47,7 +93,30 @@ export interface CompressedMatrix {
   promoElasticity: PromoElasticityItem[];
   basketCorrelation: BasketCorrelation[];
   refundAlerts: RefundAlert[];
+  summary?: AggregatedSummary;  // ★ 新增：第6算子输出
   generatedAt: string;
+}
+
+/* ===== 辅助函数 ===== */
+
+function round(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+function normalizeEndDate(endDate: Date): Date {  // Q12: endDate 无时间部分时补全
+  if (endDate.getHours() === 0 && endDate.getMinutes() === 0 && endDate.getSeconds() === 0) {
+    return new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate(), 23, 59, 59, 999);
+  }
+  return endDate;
+}
+
+function classifyPaymentChannel(transactionType: string): string {  // Q3
+  const t = transactionType.trim();
+  if (t.includes('微信')) return '微信';
+  if (t.includes('支付宝')) return '支付宝';
+  if (t.includes('饭卡')) return '饭卡';
+  if (t.includes('现金')) return '文创店现金';
+  return '其他';
 }
 
 /* ===== 核心聚合服务 ===== */
@@ -59,13 +128,14 @@ export const retailEngine = {
    * 所有聚合在 Prisma 层完成，控制 Token 消耗
    */
   async getCompressedMatrix(startTime: Date, endTime: Date): Promise<CompressedMatrix> {
-    const [abcMatrix, trafficPattern, promoElasticity, basketCorrelation, refundAlerts] =
+    const [abcMatrix, trafficPattern, promoElasticity, basketCorrelation, refundAlerts, summary] =
       await Promise.all([
         this.calcABCMatrix(startTime, endTime),
         this.calcTrafficPattern(startTime, endTime),
         this.calcPromoElasticity(startTime, endTime),
         this.calcBasketCorrelation(startTime, endTime),
         this.calcRefundAlerts(startTime, endTime),
+        this.calcAggregatedSummary(startTime, endTime),  // ★ 新增第6算子
       ]);
 
     return {
@@ -76,6 +146,7 @@ export const retailEngine = {
       promoElasticity,
       basketCorrelation,
       refundAlerts,
+      summary,  // ★ 新增
       generatedAt: new Date().toISOString(),
     };
   },
@@ -85,24 +156,28 @@ export const retailEngine = {
    * 按累计销售额占比分类：前30%→A类、30%-70%→B类、后30%→C类
    */
   async calcABCMatrix(startTime: Date, endTime: Date): Promise<ABCItem[]> {
-    const raw = await prisma.posSale.groupBy({
-      by: ['category', 'productName'],
-      where: { saleTime: { gte: startTime, lte: endTime } },
-      _sum: { amount: true, profit: true, quantity: true },
-    });
+    const raw: any[] = await prisma.$queryRaw`
+      SELECT
+        category,
+        productName,
+        SUM(amount) AS revenue,
+        SUM(profit) AS profit,
+        SUM(quantity) AS quantity,
+        ROUND(SUM(amount) / NULLIF(SUM(quantity), 0), 2) AS avgPrice
+      FROM pos_sales
+      WHERE saleTime BETWEEN ${startTime} AND ${endTime}
+        AND quantity > 0
+      GROUP BY category, productName
+      ORDER BY revenue DESC
+    `;
 
-    const totalRevenue = raw.reduce((s, i) => s + Number(i._sum.amount || 0), 0);
-
-    // 按销售额降序排列，计算累计占比
-    const sorted = [...raw].sort(
-      (a, b) => Number(b._sum.amount || 0) - Number(a._sum.amount || 0)
-    );
+    const totalRevenue = raw.reduce((s, i) => s + Number(i.revenue || 0), 0);
 
     let accumulated = 0;
-    return sorted.map(item => {
-      const revenue = Number(item._sum.amount || 0);
-      const profit = Number(item._sum.profit || 0);
-      const quantity = Number(item._sum.quantity || 0);
+    return raw.map(item => {
+      const revenue = Number(item.revenue || 0);
+      const profit = Number(item.profit || 0);
+      const quantity = Number(item.quantity || 0);
       accumulated += revenue;
       const ratio = totalRevenue > 0 ? accumulated / totalRevenue : 0;
 
@@ -118,6 +193,7 @@ export const retailEngine = {
         profit,
         margin: revenue > 0 ? (profit / revenue) * 100 : 0,
         quantity,
+        avgPrice: Number(item.avgPrice || 0),  // Q18
         abcClass,
       };
     });
@@ -241,5 +317,123 @@ export const retailEngine = {
         refundRate: totalNegCount > 0 ? Number(item._count.id || 0) / totalNegCount : 0,
       }))
       .sort((a, b) => b.refundCount - a.refundCount);
+  },
+
+  /**
+   * 算子6：大盘汇总算子（Q1-Q12 修正版）
+   * 单次 SQL 聚合输出完整财务画像
+   */
+  async calcAggregatedSummary(startTime: Date, endTime: Date): Promise<AggregatedSummary> {
+    const aliases = RETAIL_CONFIG.analysis.manualDiscountAliases;
+    const likeClauses = aliases.map(a => `promotionFlag LIKE '%${a}%'`).join(' OR ');
+    const normalizedEnd = normalizeEndDate(endTime);  // Q12
+
+    const rows: any[] = await prisma.$queryRaw`
+      SELECT
+        transactionType,
+        category,
+        productName,
+        SUM(CASE WHEN quantity > 0 THEN originalPrice * quantity ELSE 0 END) AS gmv,
+        SUM(CASE WHEN quantity > 0 THEN amount ELSE 0 END) AS paid,
+        SUM(CASE WHEN quantity > 0 THEN profit ELSE 0 END) AS profit,
+        SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END) AS qty,
+        SUM(CASE WHEN quantity < 0 THEN ABS(quantity) ELSE 0 END) AS refundQty,
+        SUM(CASE WHEN quantity < 0 THEN ABS(amount) ELSE 0 END) AS refundAmt,
+        SUM(CASE WHEN (${likeClauses}) AND quantity > 0 THEN 1 ELSE 0 END) AS manualDiscountCt,
+        AVG(CASE WHEN (${likeClauses}) AND quantity > 0 THEN discountPercent ELSE NULL END) AS avgManualDiscount
+      FROM pos_sales
+      WHERE saleTime BETWEEN ${startTime} AND ${normalizedEnd}
+      GROUP BY transactionType, category, productName
+    `;
+
+    // 1. 支付分布（Q3: 按金额）
+    const payDist: Record<string, number> = {};
+    for (const r of rows) {
+      if (Number(r.qty) > 0) {
+        const ch = classifyPaymentChannel(String(r.transactionType));
+        payDist[ch] = (payDist[ch] || 0) + Number(r.paid);
+      }
+    }
+
+    // 2. 品类矩阵（Q2: 含原生 profit）
+    const catMap = new Map<string, { revenue: number; qty: number; refundQty: number; profit: number }>();
+    for (const r of rows) {
+      const c = catMap.get(String(r.category)) || { revenue: 0, qty: 0, refundQty: 0, profit: 0 };
+      c.revenue += Number(r.paid);
+      c.profit += Number(r.profit);
+      c.qty += Number(r.qty);
+      c.refundQty += Number(r.refundQty);
+      catMap.set(String(r.category), c);
+    }
+
+    // 3. 单品聚合
+    const prodMap = new Map<string, { name: string; category: string; revenue: number; profit: number; qty: number; refundQty: number }>();
+    for (const r of rows) {
+      const p = prodMap.get(String(r.productName)) || { name: String(r.productName), category: String(r.category), revenue: 0, profit: 0, qty: 0, refundQty: 0 };
+      p.revenue += Number(r.paid);
+      p.profit += Number(r.profit);
+      p.qty += Number(r.qty);
+      p.refundQty += Number(r.refundQty);
+      prodMap.set(String(r.productName), p);
+    }
+
+    // 4. 大盘汇总
+    let totalGmv = 0, actualPaid = 0, totalProfit = 0, totalLineItems = 0;
+    let refundCount = 0, refundAmount = 0, manualDiscountCount = 0;
+    let avgManualDiscountSum = 0, manualDiscountSumCount = 0;
+
+    for (const r of rows) {
+      totalGmv += Number(r.gmv);
+      actualPaid += Number(r.paid);
+      totalProfit += Number(r.profit);
+      totalLineItems += (Number(r.qty) > 0 ? 1 : 0);
+      refundCount += (Number(r.refundQty) > 0 ? 1 : 0);
+      refundAmount += Number(r.refundAmt);
+      manualDiscountCount += Number(r.manualDiscountCt);
+      if (r.avgManualDiscount != null) {
+        avgManualDiscountSum += Number(r.avgManualDiscount);
+        manualDiscountSumCount++;
+      }
+    }
+    const manualDiscountAvgMagnitude = manualDiscountSumCount > 0
+      ? Math.round(avgManualDiscountSum / manualDiscountSumCount)
+      : null;  // Q10
+
+    return {
+      timeRange: { startDate: startTime.toISOString(), endDate: endTime.toISOString() },
+      totalGmv: round(totalGmv),
+      actualPaid: round(actualPaid),
+      totalProfit: round(totalProfit),
+      avgMargin: actualPaid > 0 ? round((totalProfit / actualPaid) * 100) : 0,
+      totalLineItems,  // Q1
+      refundCount,
+      refundAmount: round(refundAmount),
+      refundRate: totalLineItems + refundCount > 0 ? round((refundCount / (totalLineItems + refundCount)) * 100) : 0,
+      avgOrderValue: totalLineItems > 0 ? round(actualPaid / totalLineItems) : 0,
+      manualDiscountRate: totalLineItems > 0 ? round((manualDiscountCount / totalLineItems) * 100) : 0,
+      manualDiscountAvgMagnitude,  // Q10
+      paymentDistribution: payDist,  // Q3
+      categoryBreakdown: [...catMap.entries()].map(([category, d]) => ({
+        category,
+        revenue: round(d.revenue),
+        quantity: d.qty,
+        profit: round(d.profit),  // Q2
+        margin: d.revenue > 0 ? round((d.profit / d.revenue) * 100) : 0,  // Q2
+        returnRate: d.qty + d.refundQty > 0 ? round((d.refundQty / (d.qty + d.refundQty)) * 100) : 0,
+      })),
+      starProducts: [...prodMap.values()]
+        .sort((a, b) => b.profit - a.profit)
+        .slice(0, RETAIL_CONFIG.analysis.starProductsLimit)  // Q7
+        .map(p => ({ name: p.name, category: p.category, revenue: round(p.revenue), profit: round(p.profit), quantity: p.qty })),
+      slowMovingProducts: [...prodMap.values()]  // Q4: 多维评分
+        .map(p => {
+          const refundRate = p.qty + p.refundQty > 0 ? p.refundQty / (p.qty + p.refundQty) : 0;
+          const score = refundRate * 0.6 + (1 / (p.qty + 1)) * 0.4;
+          return { ...p, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, RETAIL_CONFIG.analysis.slowMovingProductsLimit)  // Q7
+        .map(p => ({ name: p.name, category: p.category, revenue: round(p.revenue), quantity: p.qty, score: p.score })),
+    };
   },
 };

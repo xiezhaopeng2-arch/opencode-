@@ -213,13 +213,13 @@ const getReasonText = (reason: string) => {
   return reasonTextMap[reason] || reason
 }
 
-const getStatusTagType = (status: string) => {
-  const map: Record<string, string> = {
+const getStatusTagType = (status: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' => {
+  const map: Record<string, 'primary' | 'success' | 'warning' | 'info' | 'danger'> = {
     pending: 'warning',
     approved: 'success',
     rejected: 'danger',
   }
-  return map[status] || 'info'
+  return map[status] ?? 'info'
 }
 
 const loading = ref(false)

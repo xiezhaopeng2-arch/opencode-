@@ -27,7 +27,9 @@ router.post('/diagnosis', async (ctx) => {
     const start = startDate ? new Date(startDate) : new Date(Date.now() - RETAIL_CONFIG.analysis.defaultDays * 24 * 60 * 60 * 1000);
     const end = endDate ? new Date(endDate) : new Date();
     const result = await diagnose(start, end, forceReload === true);
-    return success(ctx, result);
+    // 展平 diagnosis 嵌套结构，使前端可直接访问 financialHealth 等字段
+    const { source, message, diagnosis } = result;
+    return success(ctx, { source, message, ...diagnosis });
   } catch (err: any) {
     console.error('[RetailAI] Diagnosis failed:', err.message);
     return fail(ctx, 'AI诊断服务内部错误', 500);
@@ -99,6 +101,19 @@ router.get('/refunds', async (ctx) => {
     return success(ctx, data);
   } catch (err: any) {
     return fail(ctx, '退款预警计算失败', 500);
+  }
+});
+
+router.get('/summary', async (ctx) => {
+  try {
+    const { startDate, endDate } = ctx.query;
+    const start = startDate ? new Date(String(startDate)) : new Date(Date.now() - RETAIL_CONFIG.analysis.defaultDays * 24 * 60 * 60 * 1000);
+    const end = endDate ? new Date(String(endDate)) : new Date();
+    const data = await retailEngine.calcAggregatedSummary(start, end);
+    return success(ctx, data);
+  } catch (err: any) {
+    console.error('[RetailAI] AggregatedSummary failed:', err.message);
+    return fail(ctx, '大盘汇总计算失败', 500);
   }
 });
 

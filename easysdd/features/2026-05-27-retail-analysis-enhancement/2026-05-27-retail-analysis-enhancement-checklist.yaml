@@ -1,0 +1,127 @@
+---
+doc_type: feature-checklist
+slug: retail-analysis-enhancement
+parent_design: 2026-05-27-retail-analysis-enhancement-design
+created: 2026-05-27
+status: in_progress
+tags: [retail, pos-analysis, checklist]
+---
+
+# 零售数据分析模块增强 — 实施检查清单
+
+## Step 1: AggregatedSummary 类型定义 + ABCItem.avgPrice
+
+- [ ] 在 `retail-engine.service.ts` 类型区添加 `AggregatedSummary` 接口（含 Q1-Q12 修正后的全部字段）
+- [ ] 添加 `CategorySummaryItem` / `ProductProfitItem` / `ProductSlowItem` 接口
+- [ ] 在 `ABCItem` 接口扩展 `avgPrice: number` 字段（Q18）
+- [ ] 在 `CompressedMatrix` 添加 `summary?: AggregatedSummary`
+- [ ] 在 `AIDiagnosisResultV2` 添加 `decisionFramework` 字段
+- [ ] TypeScript 编译通过：`npx tsc --noEmit`（0 errors）
+
+**退出信号**：TypeScript 0 errors ✅
+
+---
+
+## Step 2: 实现 calcAggregatedSummary 算子
+
+- [ ] 在 `retail-ai.config.ts` 的 `analysis` 段新增：
+  - `starProductsLimit: 5`
+  - `slowMovingProductsLimit: 5`
+  - `manualDiscountAliases: ['手工折扣', '手工折让', '手工折扣价', '手动折扣', '手动折让']`
+- [ ] 实现 `normalizeEndDate()` 函数（Q12）
+- [ ] 实现 `classifyPaymentChannel()` 支付方式分类
+- [ ] 实现 `calcAggregatedSummary()` 方法：
+  - SQL 聚合查询（GROUP BY transactionType, category, productName）
+  - 手工折扣同义词 LIKE 拼接（Q8）
+  - 支付分布按金额统计（Q3）
+  - 品类矩阵含原生 profit（Q2）
+  - 明星单品引用 `RETAIL_CONFIG.analysis.starProductsLimit`（Q7）
+  - 滞销品多维评分（Q4）
+  - `manualDiscountAvgMagnitude` 字段（Q10）
+- [ ] 手动调用 `calcAggregatedSummary(start, end)`，返回完整 AggregatedSummary JSON
+- [ ] 验证：
+  - `totalLineItems > 0`（有数据时）
+  - `paymentDistribution` 金额合计 ≈ `actualPaid`
+  - `categoryBreakdown[].margin` ≠ 全局毛利率（Q2）
+
+**退出信号**：算子返回完整 AggregatedSummary JSON，所有字段有对应值 ✅
+
+---
+
+## Step 3: 集成到 getCompressedMatrix
+
+- [ ] 在 `getCompressedMatrix` 的 Promise.all 中添加 `calcAggregatedSummary` 调用
+- [ ] 将 `summary` 字段赋值到返回的 `CompressedMatrix` 对象
+- [ ] 启动后端服务：`npm run dev`
+- [ ] 调用 `GET /api/retail/matrix`，验证响应含 `summary` 字段
+- [ ] 调用 `GET /api/retail/matrix?start=2026-03-01&end=2026-03-31`，验证含 3 月数据（Q12）
+
+**退出信号**：`GET /api/retail/matrix` 返回含 `summary` 字段的完整矩阵 ✅
+
+---
+
+## Step 4: 升级 System Prompt + JSON Schema
+
+- [ ] 更新 `COMMERCIAL_RETAIL_PROMPT` 常量（`retailDiagnosisService.ts` / `retail-ai.controller.ts`）：
+  - 新增 Domain Knowledge 段（广西规划馆商业特征）
+  - 手工折扣描述含 `manualDiscountAvgMagnitude`（Q10）
+  - 新增 `decisionFramework` JSON Schema
+- [ ] 验证 DeepSeek 返回含 `decisionFramework` 的 JSON
+- [ ] 验证向后兼容：原有 4 个维度字段不变
+
+**退出信号**：DeepSeek 返回含 `decisionFramework` 的 JSON，或降级返回含 `decisionFramework` 的启发式结果 ✅
+
+---
+
+## Step 5: 扩展 getHeuristicFallback
+
+- [ ] 更新 `getHeuristicFallback()` 返回值：
+  - 追加 `decisionFramework` 字段
+  - bundling：`anchorProduct` 从 ABC 矩阵中 category 含"非遗"的最高 profit 品
+  - bundling：`suggestedPrice = anchorItem.avgPrice * 0.85`（Q18）
+  - bundling：`rationale` 加 `"[本地规则引擎]"` 前缀（Q9）
+  - crossSelling：`triggerProduct` 从 `promoElasticity` 动态选取（Q5）
+  - crossSelling：`targetCategory` 用品类别名映射表（Q6）
+  - slowMovingGovernance：`targetProduct` 取 `slowMovingProducts[0].name`
+  - `suggestedPrice = 0` 表示无法给出价格（Q13）
+- [ ] 手动断网测试：`POST /api/retail/diagnosis`
+- [ ] 验证返回 `source=fallback_heuristic` + 含 `decisionFramework`
+- [ ] 验证 `decisionFramework.bundling.suggestedPrice = 0`
+- [ ] 验证 `decisionFramework.bundling.rationale` 含 `"[本地规则引擎]"`
+
+**退出信号**：断网后 `POST /api/retail/diagnosis` 返回 `source=fallback_heuristic` + 含 `decisionFramework` ✅
+
+---
+
+## Step 6（可选）: 新增 GET /api/retail/summary 端点
+
+- [ ] 在 `retail-ai.controller.ts` 新增 `GET /api/retail/summary` 端点
+- [ ] 复用 `calcAggregatedSummary` 算子
+- [ ] `curl http://localhost:3000/api/retail/summary?start=2026-03-01&end=2026-03-31`
+- [ ] 验证返回独立 summary JSON
+
+**退出信号**：curl 返回独立 summary JSON ✅
+
+---
+
+## 质量门禁（每步完成后执行）
+
+- [ ] ESLint: `npm run lint`（0 errors）
+- [ ] TypeScript: `npx tsc --noEmit`（0 errors）
+- [ ] 构建: `npm run build`（退出码 0）
+
+---
+
+## 边界验收（全部完成后执行）
+
+- [ ] B1 空数据：时间范围内无 PosSale → 返回全 0 的 summary，不抛异常
+- [ ] B2 纯退货：仅有 quantity < 0 → totalGmv=0, actualPaid=0, refundCount>0
+- [ ] B3 Token 超限：summary + 5算子 > 8000 字符 → trimPayload 裁剪
+- [ ] B4 品类缺失：某品类只有退货 → returnRate=100%, quantity=0
+- [ ] B5 endDate 无时间部分：`start=2026-03-01, end=2026-03-31` → 包含 3 月 31 日全量数据
+
+---
+
+## 验收报告
+
+完成全部 Step 后，生成 `2026-05-27-retail-analysis-enhancement-acceptance.md`。

@@ -11,7 +11,7 @@ export const RETAIL_CONFIG = {
 
   deepseek: {
     endpoint: 'https://api.deepseek.com/v1/chat/completions',
-    model: 'deepseek-chat',
+    model: 'deepseek-flash',
     timeoutMs: 12000,
     maxRetries: 5,
     retryDelays: [1000, 2000, 4000, 8000, 16000],
@@ -19,10 +19,15 @@ export const RETAIL_CONFIG = {
   },
 
   analysis: {
-    defaultDays: 30, // 默认分析天数
-    basketSampleLimit: 5000, // 购物篮采样上限
-    abcThreshold: { a: 0.3, b: 0.7 }, // ABC分类阈值
-    refundAlertMinCount: 3, // 退货预警最低次数
+    defaultDays: 30,
+    basketSampleLimit: 5000,
+    abcThreshold: { a: 0.3, b: 0.7 },
+    refundAlertMinCount: 3,
+    starProductsLimit: 5,        // 明星单品 Top-N（Q7）
+    slowMovingProductsLimit: 5,  // 滞销品 Bottom-N（Q7）
+    manualDiscountAliases: [     // 手工折扣同义词列表（Q8）
+      '手工折扣', '手工折让', '手工折扣价', '手动折扣', '手动折让'
+    ],
   },
 
   elasticity: {

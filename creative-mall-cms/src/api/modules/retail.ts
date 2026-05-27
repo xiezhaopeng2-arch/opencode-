@@ -32,6 +32,8 @@ export interface RefundAlert {
 }
 
 export interface AIDiagnosis {
+  source: 'cache' | 'realtime_ai' | 'fallback_heuristic'
+  message?: string
   financialHealth: {
     status: 'Optimal' | 'Suboptimal' | 'Critical'
     criticalDiagnostic: string
@@ -52,7 +54,72 @@ export interface AIDiagnosis {
     targetProduct: string
     operationInstruction: string
   }
-  source?: 'realtime_ai' | 'cache' | 'fallback_heuristic'
+  decisionFramework?: {
+    bundling: {
+      packageName: string
+      anchorProduct: string
+      fillerProduct: string
+      suggestedPrice: number
+      savingsPercent: number
+      rationale: string
+    }
+    crossSelling: {
+      triggerProduct: string
+      targetCategory: string
+      discountTiers: Array<{ threshold: number; discount: string }>
+      rationale: string
+    }
+    slowMovingGovernance: {
+      targetProduct: string
+      issue: 'low_turnover' | 'high_refund' | 'both'
+      suggestedAction: string
+      detail: string
+    }
+  }
+}
+
+export interface AggregatedSummary {
+  timeRange: { startDate: string; endDate: string }
+  totalGmv: number
+  actualPaid: number
+  totalProfit: number
+  avgMargin: number
+  totalLineItems: number
+  refundCount: number
+  refundAmount: number
+  refundRate: number
+  avgOrderValue: number
+  manualDiscountRate: number
+  manualDiscountAvgMagnitude: number | null
+  paymentDistribution: Record<string, number>
+  categoryBreakdown: CategorySummaryItem[]
+  starProducts: ProductProfitItem[]
+  slowMovingProducts: ProductSlowItem[]
+}
+
+export interface CategorySummaryItem {
+  category: string
+  revenue: number
+  quantity: number
+  profit: number
+  margin: number
+  returnRate: number
+}
+
+export interface ProductProfitItem {
+  name: string
+  category: string
+  revenue: number
+  profit: number
+  quantity: number
+}
+
+export interface ProductSlowItem {
+  name: string
+  category: string
+  revenue: number
+  quantity: number
+  score: number
 }
 
 /* ===== API 方法 ===== */
@@ -63,7 +130,7 @@ export const getAIDiagnosis = (params?: {
   endDate?: string
   forceReload?: boolean
 }) => {
-  return request.post<AIDiagnosis>('/retail/diagnosis', {}, { params })
+  return request.post<AIDiagnosis>('/retail/diagnosis', params || {})
 }
 
 // 获取压缩分析矩阵
@@ -84,6 +151,11 @@ export const getTrafficPattern = () => {
 // 获取退款预警列表
 export const getRefundAlerts = () => {
   return request.get<RefundAlert[]>('/retail/refunds')
+}
+
+// 获取大盘汇总
+export const getAggregatedSummary = (params?: { startDate?: string; endDate?: string }) => {
+  return request.get<AggregatedSummary>('/retail/summary', { params })
 }
 
 /* ===== 品类弹性类型 ===== */

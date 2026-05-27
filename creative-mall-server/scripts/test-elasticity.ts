@@ -1,4 +1,4 @@
-import { runElasticityUpdate } from './src/services/elasticityCalculator';
+import { runElasticityUpdate } from '../src/services/elasticityCalculator';
 
 async function main() {
   console.log('Running elasticity calculation...');

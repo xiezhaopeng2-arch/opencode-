@@ -54,27 +54,28 @@ export async function identifyPriceChanges(
   for (const [productName, data] of priceMap.entries()) {
     if (data.qty <= 0) continue;
 
-    const historical = await prisma.posSale.findMany({
+    const allSales = await prisma.posSale.findMany({
       where: {
         productName,
         transactionType: '销售',
         quantity: { gt: 0 },
-        saleTime: { lt: startDate },
+        saleTime: { gte: startDate, lte: endDate },
       },
-      orderBy: { saleTime: 'desc' },
-      take: 30,
+      orderBy: { saleTime: 'asc' },
     });
 
-    if (historical.length < RETAIL_CONFIG.elasticity.minSampleForCalc) continue;
+    if (allSales.length < RETAIL_CONFIG.elasticity.minSampleForCalc) continue;
 
-    const avgOldPrice = historical.reduce((s, i) => s + i.sellingPrice, 0) / historical.length;
-    const recentPrice = data.price;
+    const midPoint = Math.floor(allSales.length / 2);
+    const beforeSales = allSales.slice(0, midPoint);
+    const afterSales = allSales.slice(midPoint);
 
-    if (Math.abs(recentPrice - avgOldPrice) / avgOldPrice < RETAIL_CONFIG.elasticity.priceChangeThreshold) continue;
+    if (beforeSales.length === 0 || afterSales.length === 0) continue;
 
-    const midPoint = Math.floor(historical.length / 2);
-    const beforeSales = historical.slice(midPoint);
-    const afterSales = historical.slice(0, midPoint);
+    const avgBeforePrice = beforeSales.reduce((s, i) => s + i.sellingPrice, 0) / beforeSales.length;
+    const avgAfterPrice = afterSales.reduce((s, i) => s + i.sellingPrice, 0) / afterSales.length;
+
+    if (Math.abs(avgAfterPrice - avgBeforePrice) / avgBeforePrice < RETAIL_CONFIG.elasticity.priceChangeThreshold) continue;
 
     const beforeQty = beforeSales.reduce((s, i) => s + i.quantity, 0);
     const afterQty = afterSales.reduce((s, i) => s + i.quantity, 0);
@@ -85,8 +86,8 @@ export async function identifyPriceChanges(
       productId: 0,
       productName,
       categoryName: data.category,
-      oldPrice: Math.round(avgOldPrice * 100) / 100,
-      newPrice: Math.round(recentPrice * 100) / 100,
+      oldPrice: Math.round(avgBeforePrice * 100) / 100,
+      newPrice: Math.round(avgAfterPrice * 100) / 100,
       beforeQty,
       afterQty,
       beforeRevenue: beforeSales.reduce((s, i) => s + i.amount, 0),
