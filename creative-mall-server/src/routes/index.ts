@@ -36,8 +36,7 @@ import adminCardRoutes from './adminCards';
 import adminManageRoutes from './adminManage';
 import adminSkusRoutes from './adminSkus';
 import adminMemberLevelRoutes from './adminMemberLevels';
-import simulationRoutes from '../simulation/routes';
-import { adminAuth } from '../middlewares/auth';
+import retailAIRoutes from './retail-ai';
 
 const router = new Router();
 
@@ -148,7 +147,7 @@ router.use(adminSkusRoutes.routes(), adminSkusRoutes.allowedMethods());
 // Admin member level routes - /api/admin/members/*
 router.use(adminMemberLevelRoutes.routes(), adminMemberLevelRoutes.allowedMethods());
 
-// Simulation routes - /api/simulation/*
-router.use(simulationRoutes.routes(), simulationRoutes.allowedMethods());
+// Retail AI decision routes - /api/retail/*
+router.use(retailAIRoutes.routes(), retailAIRoutes.allowedMethods());
 
 export default router;

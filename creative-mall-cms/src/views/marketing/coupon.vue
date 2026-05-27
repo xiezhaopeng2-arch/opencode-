@@ -506,7 +506,7 @@ async function fetchData() {
     })
     tableData.value = response.list
     pagination.total = response.pagination.total
-  } catch (error) {
+  } catch (_error) {
     ElMessage.error('获取优惠券列表失败')
   } finally {
     loading.value = false
@@ -660,7 +660,7 @@ async function handleDelete(row: any) {
     await deleteCoupon(row.id)
     ElMessage.success('删除成功')
     await fetchData()
-  } catch (error) {
+  } catch (_error) {
     // 取消操作
   }
 }

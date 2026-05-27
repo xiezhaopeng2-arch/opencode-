@@ -914,6 +914,85 @@ model PosSale {
   @@map("pos_sales")
 }
 
+// ==================== 动态品类推演配置表 ====================
+
+model SimCategoryConfig {
+  id                  String    @id @default(uuid())
+  categoryName        String    @unique
+  defaultElasticity   Float     @default(-1.5)
+  calculatedElasticity Float?
+  confidenceFactor    Float     @default(0.3)
+  description         String?   @db.VarChar(500)
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@map("sim_category_configs")
+}
+
+// ==================== 动态历史基线数据表 ====================
+
+model SimBaseline {
+  id              String    @id @default(uuid())
+  version         String    @unique
+  description     String?   @db.VarChar(500)
+  startDate       DateTime
+  endDate         DateTime
+  totalRevenue    Float
+  totalCost       Float
+  totalProfit     Float
+  totalOrders     Int
+  avgOrderValue   Float
+  averageMargin   Float
+  categoryStats   Json
+  productStats    Json
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  proposals       SimProposal[]
+
+  @@map("sim_baselines")
+}
+
+model SimProposal {
+  id                 String       @id @default(uuid())
+  baselineId         String?
+  baseline           SimBaseline? @relation(fields: [baselineId], references: [id], onDelete: SetNull)
+  source             String       @default("ai")
+  title              String
+  description        String       @db.VarChar(1000)
+  actionType         String       @map("action_type")
+  targetWeakness     String       @map("target_weakness")
+  params             Json
+  status             String       @default("pending")
+  aiRationale        String?      @map("ai_rationale") @db.VarChar(1000)
+  score              Float        @default(0)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  results            SimResult[]
+
+  @@map("sim_proposals")
+}
+
+model SimResult {
+  id                  String       @id @default(uuid())
+  proposalId          String       @unique
+  proposal            SimProposal  @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  predictedGmvCurrent Float        @map("predicted_gmv_current")
+  predictedGmvAfter   Float        @map("predicted_gmv_after")
+  gmvDelta            Float        @map("gmv_delta")
+  profitDelta         Float        @map("profit_delta")
+  confidenceLower     Float        @map("confidence_lower")
+  confidenceUpper     Float        @map("confidence_upper")
+  simulationCount     Int          @map("simulation_count")
+  personaBreakdown    Json         @map("persona_breakdown")
+  riskFlags            Json         @map("risk_flags")
+  createdAt           DateTime      @default(now())
+
+  @@map("sim_results")
+}
+
 enum PaymentStatus {
   PENDING
   PROCESSING

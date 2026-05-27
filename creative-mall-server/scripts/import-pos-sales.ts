@@ -3,88 +3,117 @@ import * as fs from 'fs';
 
 const prisma = new PrismaClient();
 
-// CSV 列结构（以新CSV为准）:
-// [0]门店 [1]分类 [2]品名 [3]规格 [4]单位 [5]原价 [6]售价 [7]数量 [8]金额
-// [9]毛利 [10]毛利率 [11]折扣% [12]促销标识 [13]交易方式 [14]交易时间 [15]支付方式
-const CSV_PATH = 'D:\\规划馆实习\\文创商城开发\\商品信息\\文创店3月4月销售数据_已清洗 (1).csv';
-
-function parseCSV(content: string): string[][] {
-  const lines = content.replace(/^\uFEFF/, '').split('\n').filter(l => l.trim());
-  return lines.map(line => line.split(',').map(c => c.trim()));
+interface CSVRow {
+  saleType: string;      // 0: 销售类型
+  category: string;      // 1: 类别
+  productName: string;   // 2: 品名
+  spec: string;          // 3: 规格
+  unit: string;           // 4: 单位
+  originalPrice: string;  // 5: 原价
+  sellingPrice: string;   // 6: 售价
+  quantity: string;       // 7: 数量
+  amount: string;        // 8: 金额
+  profit: string;         // 9: 销售毛利
+  profitRate: string;     // 10: 毛利率
+  discountPercent: string; // 11: 折扣%
+  promotionFlag: string; // 12: 促销标识
+  transactionType: string; // 13: 交易方式
+  saleTime: string;      // 14: 交易时间
+  paymentMethod: string;  // 15: 支付方式
 }
 
-function parseFloatSafe(val: string | undefined, fallback = 0): number {
-  if (!val || val === '') return fallback;
-  const n = parseFloat(val.replace(/[^0-9.\-]/g, ''));
-  return isNaN(n) ? fallback : n;
-}
+async function importPosSales(csvPath: string): Promise<{ imported: number; errors: number }> {
+  const fileContent = fs.readFileSync(csvPath, 'utf-8');
+  const lines = fileContent.split('\n').filter(line => line.trim());
 
-async function main() {
-  console.log('开始导入 POS 销售数据到 pos_sales 表...');
-  console.log(`CSV: ${CSV_PATH}`);
+  // Skip header rows (first 2 lines are column headers)
+  const dataLines = lines.slice(2);
 
-  if (!fs.existsSync(CSV_PATH)) {
-    console.error(`CSV 文件不存在: ${CSV_PATH}`);
-    process.exit(1);
-  }
+  let imported = 0;
+  let errors = 0;
 
-  const content = fs.readFileSync(CSV_PATH, 'utf-8');
-  const rows = parseCSV(content);
-
-  // 第1行: 查询条件 第2行: 表头 最后1行: 合计（如有）
-  const dataRows = rows.slice(2, rows.length - 1);
-  console.log(`数据行: ${dataRows.length}\n`);
-
-  // 清空旧数据（幂等导入）
-  await prisma.posSale.deleteMany({});
-  console.log('已清空 pos_sales 表');
-
-  let success = 0;
-  let skipped = 0;
-
-  for (let i = 0; i < dataRows.length; i++) {
-    const row = dataRows[i];
-    const rowNum = i + 3;
-
+  for (const line of dataLines) {
     try {
-      const saleTimeStr = row[14] || '';
-      if (!saleTimeStr) { skipped++; continue; }
+      // Parse CSV line manually
+      const values = line.split(',');
+      if (values.length < 16) continue;
 
-      // 退货单（数量为负）也导入，PosSale 表 quantity 可负
-      const quantity = parseInt(row[7]) || 0;
-      const amount = parseFloatSafe(row[8]);
+      const row: CSVRow = {
+        saleType: values[0]?.replace(/^"|"$/g, '').trim() || '',
+        category: values[1]?.replace(/^"|"$/g, '').trim() || '',
+        productName: values[2]?.replace(/^"|"$/g, '').trim() || '',
+        spec: values[3]?.replace(/^"|"$/g, '').trim() || '',
+        unit: values[4]?.replace(/^"|"$/g, '').trim() || '',
+        originalPrice: values[5]?.replace(/^"|"$/g, '').trim() || '0',
+        sellingPrice: values[6]?.replace(/^"|"$/g, '').trim() || '0',
+        quantity: values[7]?.replace(/^"|"$/g, '').trim() || '0',
+        amount: values[8]?.replace(/^"|"$/g, '').trim() || '0',
+        profit: values[9]?.replace(/^"|"$/g, '').trim() || '0',
+        profitRate: values[10]?.replace(/^"|"$/g, '').trim() || '0',
+        discountPercent: values[11]?.replace(/^"|"$/g, '').trim() || '100',
+        promotionFlag: values[12]?.replace(/^"|"$/g, '').trim() || '',
+        transactionType: values[13]?.replace(/^"|"$/g, '').trim() || '',
+        saleTime: values[14]?.replace(/^"|"$/g, '').trim() || '',
+        paymentMethod: values[15]?.replace(/^"|"$/g, '').trim() || '',
+      };
+
+      // Skip invalid rows
+      if (!row.productName || !row.saleTime) continue;
+
+      const saleTime = new Date(row.saleTime);
+      if (isNaN(saleTime.getTime())) continue;
 
       await prisma.posSale.create({
         data: {
-          category: row[1] || '',
-          productName: row[2] || '',
-          unit: row[4] || null,
-          originalPrice: parseFloatSafe(row[5]),
-          sellingPrice: parseFloatSafe(row[6]),
-          quantity,
-          amount,
-          profit: parseFloatSafe(row[9]),
-          profitRate: parseFloatSafe(row[10]),
-          discountPercent: parseFloatSafe(row[11]),
-          promotionFlag: row[12] || null,
-          transactionType: row[13] || '',
-          saleTime: new Date(saleTimeStr),
+          category: row.category || '未分类',
+          productName: row.productName,
+          unit: row.unit || null,
+          originalPrice: parseFloat(row.originalPrice) || 0,
+          sellingPrice: parseFloat(row.sellingPrice) || 0,
+          quantity: parseInt(row.quantity) || 0,
+          amount: parseFloat(row.amount) || 0,
+          profit: parseFloat(row.profit) || 0,
+          profitRate: parseFloat(row.profitRate) || 0,
+          discountPercent: parseFloat(row.discountPercent) || 100,
+          promotionFlag: row.promotionFlag || null,
+          transactionType: row.transactionType || '销售',
+          saleTime: saleTime,
         },
       });
 
-      success++;
-      if (success % 200 === 0 || success === 1) {
-        console.log(`已导入 ${success}/${dataRows.length} 条`);
+      imported++;
+      if (imported % 100 === 0) {
+        console.log(`Imported ${imported} records...`);
       }
-    } catch (e: any) {
-      console.error(`第 ${rowNum} 行失败: ${e.message}`);
+    } catch (error) {
+      errors++;
+      if (errors <= 5) {
+        console.error('Error importing row:', error);
+      }
     }
   }
 
-  const total = await prisma.posSale.count();
-  console.log(`\n导入完成。成功: ${success}, 跳过: ${skipped}, 总记录: ${total}`);
+  return { imported, errors };
 }
 
-main()
-  .catch((e) => { console.error('导入失败:', e); process.exit(1); })
-  .finally(async () => { await prisma.$disconnect(); });
+async function main() {
+  const csvPath = process.argv[2];
+  if (!csvPath) {
+    console.error('Usage: npx ts-node scripts/import-pos-sales.ts "<path-to-csv>"');
+    process.exit(1);
+  }
+
+  console.log('Starting import from:', csvPath);
+  const startTime = Date.now();
+
+  const result = await importPosSales(csvPath);
+
+  console.log('\n=== Import Complete ===');
+  console.log(`Imported: ${result.imported}`);
+  console.log(`Errors: ${result.errors}`);
+  console.log(`Time: ${((Date.now() - startTime) / 1000).toFixed(2)}s`);
+
+  await prisma.$disconnect();
+}
+
+main().catch(console.error);

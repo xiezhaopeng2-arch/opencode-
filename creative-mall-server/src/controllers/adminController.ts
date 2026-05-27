@@ -66,7 +66,7 @@ export const adminController = {
    * 获取管理员信息
    */
   async getProfile(ctx: Context) {
-    const payload = ctx.state.user as AdminPayload;
+    const payload = ctx.state.admin as AdminPayload;
 
     if (!payload || !payload.adminId) {
       return fail(ctx, '未登录', 401);

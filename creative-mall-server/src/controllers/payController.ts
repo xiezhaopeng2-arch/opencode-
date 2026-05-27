@@ -1,7 +1,7 @@
 import { Context } from 'koa';
 import { payService } from '../services/payService';
 import { paymentService } from '../services/paymentService';
-import { success, fail } from '../utils/response';
+import { fail } from '../utils/response';
 
 interface CreatePaymentBody {
   orderId: number;

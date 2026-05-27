@@ -60,16 +60,15 @@ service.interceptors.response.use(
     
     if (response) {
       switch (response.status) {
-        case 401:
-          // 4. 防止重复跳转：未授权清理状态
+        case 401: {
           const userStore = useUserStore()
           userStore.logout()
-          // 只有不在登录页时才跳转，并记录当前页面以便登录后跳回
           if (!window.location.pathname.includes('/login')) {
             ElMessage.warning('登录已过期，请重新登录')
             router.push(`/login?redirect=${router.currentRoute.value.fullPath}`)
           }
           break
+        }
         case 403:
           ElMessage.error('权限不足，禁止访问')
           break

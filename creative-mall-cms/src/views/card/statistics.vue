@@ -109,7 +109,7 @@ const fetchStats = async () => {
     loading.value = true
     const data = await getCardStats()
     stats.value = data
-  } catch (e) {
+  } catch (_e) {
     ElMessage.error('获取统计数据失败')
   } finally {
     loading.value = false

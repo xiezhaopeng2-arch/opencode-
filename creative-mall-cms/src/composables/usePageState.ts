@@ -15,8 +15,8 @@ export interface UsePageStateReturn<T> {
   data: Ref<T | null>
   errorMessage: Ref<string>
   setLoading: () => void
-  setSuccess: (data?: T) => void
-  setError: (message?: string) => void
+  setSuccess: (_data?: T) => void
+  setError: (_message?: string) => void
   setEmpty: () => void
   reset: () => void
 }
@@ -40,17 +40,17 @@ export function usePageState<T = unknown>(
     errorMessage.value = ''
   }
 
-  function setSuccess(newData?: T) {
+  function setSuccess(_newData?: T) {
     state.value = 'content'
-    if (newData !== undefined) {
-      data.value = newData
+    if (_newData !== undefined) {
+      data.value = _newData
     }
     errorMessage.value = ''
   }
 
-  function setError(message = '加载失败') {
+  function setError(_message = '加载失败') {
     state.value = 'error'
-    errorMessage.value = message
+    errorMessage.value = _message
   }
 
   function setEmpty() {

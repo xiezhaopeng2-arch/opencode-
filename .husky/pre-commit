@@ -1,0 +1,10 @@
+# Harness 门禁 — Git pre-commit hook
+# 每次 git commit 前自动运行。不通过不允许提交。
+# AI 无法跳过这个检查。
+
+echo ""
+echo "============================================"
+echo " Harness Pre-commit Gate"
+echo "============================================"
+
+bash .harness/gate.sh

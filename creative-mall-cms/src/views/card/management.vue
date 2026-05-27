@@ -167,7 +167,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getCardList, getCardDetail, updateCardStatus, CardRecord, CardTransaction } from '@/api/modules/card'
+import { getCardList, getCardDetail, updateCardStatus, CardRecord } from '@/api/modules/card'
 
 const loading = ref(false)
 const tableData = ref<CardRecord[]>([])
@@ -225,7 +225,7 @@ const fetchList = async () => {
     tableData.value = res.list
     pagination.total = res.pagination.total
     pagination.totalPage = res.pagination.totalPage
-  } catch (e) {
+  } catch (_e) {
     ElMessage.error('获取卡券列表失败')
   } finally {
     loading.value = false
@@ -253,7 +253,7 @@ const showDetail = async (row: CardRecord) => {
     const data = await getCardDetail(row.id)
     detailCard.value = data
     detailVisible.value = true
-  } catch (e) {
+  } catch (_e) {
     ElMessage.error('获取卡券详情失败')
   }
 }
@@ -269,7 +269,7 @@ const handleStatusChange = (row: CardRecord, newStatus: string) => {
       await updateCardStatus(row.id, newStatus)
       ElMessage.success('状态更新成功')
       fetchList()
-    } catch (e) {
+    } catch (_e) {
       ElMessage.error('状态更新失败')
     }
   }).catch(() => {})

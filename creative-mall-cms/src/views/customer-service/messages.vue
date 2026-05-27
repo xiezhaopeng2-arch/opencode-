@@ -163,7 +163,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import {
   getCustomerServiceMessages,
   replyCustomerServiceMessage,
@@ -210,9 +210,7 @@ const fetchStatistics = async () => {
   try {
     const res = await getCustomerServiceStatistics()
     Object.assign(statistics, res)
-  } catch (error) {
-    console.error('获取统计数据失败:', error)
-  }
+  } catch { /* silent fail */ }
 }
 
 // 获取列表数据
@@ -235,8 +233,7 @@ const fetchData = async () => {
     const res = await getCustomerServiceMessages(params) as any
     tableData.value = res.list
     pagination.total = res.pagination.total
-  } catch (error) {
-    console.error('获取消息列表失败:', error)
+  } catch {
     ElMessage.error('获取消息列表失败')
   } finally {
     loading.value = false
@@ -292,10 +289,7 @@ const submitReply = async () => {
     replyForm.content = ''
     fetchData()
     fetchStatistics()
-  } catch (error) {
-    console.error('回复失败:', error)
-    ElMessage.error('回复失败')
-  } finally {
+  } catch { /* silent fail */ } finally {
     replying.value = false
   }
 }
@@ -307,7 +301,7 @@ const handleMarkRead = async (row: CustomerServiceMessage) => {
     ElMessage.success('已标记为已读')
     fetchData()
     fetchStatistics()
-  } catch (error) {
+  } catch {
     ElMessage.error('操作失败')
   }
 }
@@ -319,7 +313,7 @@ const handleMarkPending = async (row: CustomerServiceMessage) => {
     ElMessage.success('已标记为待处理')
     fetchData()
     fetchStatistics()
-  } catch (error) {
+  } catch {
     ElMessage.error('操作失败')
   }
 }

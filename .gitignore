@@ -39,6 +39,11 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Harness runtime (config files are tracked, runtime artifacts ignored)
+.harness/progress.md
+.harness/audit.log
+.harness/cost-tracker.yaml
+
 # Runtime data
 pids/
 *.pid

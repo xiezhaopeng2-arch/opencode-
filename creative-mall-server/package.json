@@ -18,7 +18,12 @@
     "sim:report": "ts-node src/simulation/cli.ts report",
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
-    "test": "jest"
+    "test": "jest",
+    "harness:gate": "npm run lint && npx tsc --noEmit && npm test && npm run build",
+    "harness:lint": "eslint src --ext .ts --max-warnings 0",
+    "harness:typecheck": "npx tsc --noEmit",
+    "harness:test": "jest --passWithNoTests",
+    "harness:build": "npm run build"
   },
   "keywords": [
     "ecommerce",

@@ -267,6 +267,14 @@
         "navigationBarBackgroundColor": "#9B1C1C",
         "navigationBarTextStyle": "white"
       }
+    },
+    {
+      "path": "pages/retail/decision-assistant",
+      "style": {
+        "navigationBarTitleText": "AI经营决策",
+        "navigationBarBackgroundColor": "#9B1C1C",
+        "navigationBarTextStyle": "white"
+      }
     }
   ],
   "globalStyle": {

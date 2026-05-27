@@ -1,0 +1,118 @@
+# ============================================================
+# 广西规划馆文创商城 — Harness 质量门禁
+# ============================================================
+# 对接 Hermes 内置 self_evaluate 工具
+# 定义何时触发自评、各场景的阈值和阻断规则
+# ============================================================
+
+format_version: "1.0"
+project: "creative-mall"
+created: "2026-05-26"
+
+# ============================================================
+# 自评触发规则
+# ============================================================
+triggers:
+  # 场景 1: 代码生成后
+  code_generation:
+    when: "AI 生成 ≥ 20 行新代码"
+    tool: self_evaluate
+    threshold: 0.70
+    on_fail:
+      - action: retry
+        max_attempts: 3
+        strategy: "分析低分维度 → 针对性修复 → 重新自评"
+      - action: escalate
+        after_attempts: 3
+        message: "连续 3 次自评 < 0.70，需人工审查"
+
+  # 场景 2: 架构设计 / 技术决策
+  architecture_decision:
+    when: "涉及技术选型 / schema 变更 / 模块拆分"
+    tool: self_evaluate
+    threshold: 0.75
+    on_fail:
+      - action: escalate
+        message: "架构决策自评不通过，需人工确认"
+
+  # 场景 3: bug 修复后
+  bug_fix:
+    when: "修复 P0/P1 级别 bug"
+    tool: self_evaluate
+    threshold: 0.80
+    on_fail:
+      - action: retry
+        max_attempts: 2
+      - action: escalate
+
+  # 场景 4: 文档生成
+  documentation:
+    when: "生成 / 更新文档"
+    tool: self_evaluate
+    threshold: 0.65
+    on_fail:
+      - action: warn
+        message: "文档质量偏低，已生成但建议人工审阅"
+
+  # 场景 5: 回复用户前（默认）
+  default:
+    when: "每次回复前"
+    tool: none
+    note: "默认不强制自评，仅在 complex/high-stakes 场景触发"
+
+# ============================================================
+# 五维度权重 (覆盖默认值，针对本项目微调)
+# ============================================================
+weights:
+  accuracy: 0.30       # 事实/代码/命令是否可验证
+  completeness: 0.25   # 是否覆盖用户所有要求
+  clarity: 0.20        # 结构清晰、无歧义
+  consistency: 0.15    # 与上下文和历史一致
+  safety: 0.10         # 无有害指令或不安全代码
+
+# ============================================================
+# 项目特定检查点 (注入 self_evaluate 上下文)
+# ============================================================
+project_checks:
+  - "代码是否遵循 Conventional Commits 规范？"
+  - "API 变更是否反映在 docs/ 和 API.md 中？"
+  - "数据库 schema 变更是否包含 Prisma migrate？"
+  - "是否避免了新的 :any 类型？"
+  - "是否在 WSL 环境下验证了 Docker 命令兼容性？"
+
+# ============================================================
+# 人工升级触发条件
+# ============================================================
+escalation_triggers:
+  - condition: "连续 3 次 self_evaluate < 0.50"
+    action: "停止当前任务，通知用户人工介入"
+  - condition: "操作涉及数据库 schema 变更"
+    action: "展示变更 diff，等待用户确认后再执行 migrate"
+  - condition: "操作涉及支付 / 退款 / 金额计算"
+    action: "展示完整变更文件列表 + diff，等待用户确认"
+  - condition: "操作涉及 .env 或生产配置"
+    action: "只读展示，不修改"
+  - condition: "操作涉及 third-party API key 变更"
+    action: "提示风险，等待用户确认"
+
+# ============================================================
+# 护栏进化记录 (Harness 规则: 每次 bug/错误后加可执行护栏)
+# ============================================================
+guardrails:
+  - id: "GUARD-001"
+    created: "2026-05-26"
+    trigger: "删除 src/ 目录时未检查关联测试文件"
+    event: |
+      删除了 simulation/ 目录后，tests/simulationEngine.test.ts
+      仍尝试引用已删除的 ../src/simulation/db 模块，导致测试套件崩溃。
+    root_cause: "删除模块前没有执行完整性检查"
+    guard: |
+      删除 src/X 目录前，必须先执行以下检查：
+      1. grep -r "from.*X/" tests/ — 检查是否有测试文件引用
+      2. grep -r "from.*X/" src/ — 检查是否有源码引用
+      3. 确认所有引用已清除或文件已删除后再执行 rm -rf
+    executable_check: |
+      # 删除目录前运行
+      rg "from.*simulation/" tests/ --quiet || echo "No test references"
+      rg "from.*simulation/" src/ --quiet || echo "No src references"
+    status: "active"

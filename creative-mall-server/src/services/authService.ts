@@ -197,7 +197,7 @@ export const authService = {
    * @param code 验证码
    * @param purpose 用途
    */
-  async verifyEmailCode(email: string, code: string, purpose: 'register' | 'reset-password' = 'register'): Promise<void> {
+  async verifyEmailCode(email: string, code: string, _purpose: 'register' | 'reset-password' = 'register'): Promise<void> {
     const stored = verificationCodes.get(email);
 
     if (!stored) {
@@ -254,23 +254,7 @@ export const authService = {
     console.log(`[DEV] 重置验证码: ${email} -> ${code}`);
   },
 
-  /**
-   * 验证重置密码验证码
-   */
-  verifyResetCode(email: string, code: string): void {
-    const stored = verificationCodes.get(email);
-    if (!stored) {
-      throw new Error('验证码未发送或已过期');
-    }
-    if (Date.now() > stored.expiresAt) {
-      verificationCodes.delete(email);
-      throw new Error('验证码已过期');
-    }
-    if (stored.code !== code) {
-      throw new Error('验证码错误');
-    }
-    verificationCodes.delete(email);
-  },
+
 
   /**
    * 验证用户 token
@@ -285,5 +269,23 @@ export const authService = {
    */
   verifyAdmin(token: string): { adminId: number; username: string; role: string } {
     return verifyAdminToken(token);
+  },
+
+  /**
+   * 重置密码
+   * @param email 邮箱
+   * @param newPassword 新密码
+   */
+  async resetPassword(email: string, newPassword: string): Promise<void> {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      throw new Error('该邮箱未注册');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { email },
+      data: { passwordHash },
+    });
   },
 };

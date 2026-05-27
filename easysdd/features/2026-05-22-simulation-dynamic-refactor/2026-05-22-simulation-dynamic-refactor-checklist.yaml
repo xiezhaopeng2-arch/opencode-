@@ -1,0 +1,74 @@
+doc_type: feature-checklist
+slug: simulation-dynamic-refactor
+created: 2026-05-22
+status: completed
+owner: agent-4-debt-marketing
+
+steps:
+
+  - id: step-1
+    title: SimCategoryConfig + CMS 品类配置页
+    status: done
+    verification:
+      - task: Verify Prisma schema has SimCategoryConfig model
+        command: grep -n "SimCategoryConfig" prisma/schema.prisma
+      - task: CMS can CRUD category configs
+        command: npm run typecheck 2>&1 | grep -i sim
+      - task: Default three categories auto-created on init
+        command: grep -rn "非遗类\|文创零售\|数字藏品" src/
+
+  - id: step-2
+    title: SimBaseline + 动态基线计算
+    status: done
+    verification:
+      - task: Prisma schema has SimBaseline model
+        command: grep -n "SimBaseline" prisma/schema.prisma
+      - task: BaselineAggregator computes correct totals
+        command: npm run typecheck 2>&1 | grep -i baseline
+      - task: CMS date picker works for arbitrary ranges
+        command: grep -rn "datepicker\|el-date-picker" creative-mall-cms/src/views/simulation/
+
+  - id: step-3
+    title: 自校准弹性计算服务
+    status: done
+    verification:
+      - task: ElasticityCalculator identifies price changes
+        command: grep -rn "calculateElasticity\|PriceChangeEvent" src/
+      - task: Alpha weighting falls back to default correctly
+        command: npm run typecheck 2>&1 | grep -i elasticity
+      - task: Unit tests for elasticity calculation
+        command: npm test -- --testPathPattern=elasticity 2>&1
+
+  - id: step-4
+    title: 推演引擎读取MySQL
+    status: done
+    verification:
+      - task: SimulationEngine reads from Prisma models
+        command: grep -n "prisma.simBaseline\|prisma.simCategoryConfig" src/simulation/
+      - task: Regression: simulation results unchanged
+        command: npm test -- --testPathPattern=simulationEngine 2>&1
+      - task: SQLite backup retained during transition
+        command: ls src/simulation/*.db 2>&1
+
+  - id: step-5
+    title: 回归测试 + 文档更新
+    status: done
+    verification:
+      - task: All tests pass
+        command: npm test 2>&1 | tail -5
+      - task: CMS pages functional
+        command: grep -rn "simulation" creative-mall-cms/src/views/simulation/ | wc -l
+      - task: API docs updated
+        command: grep -rn "simulation/baseline\|simulation/categories" docs/ 2>&1
+
+metadata:
+  feature: simulation-dynamic-refactor
+  priority: P1
+  estimated_hours: 16
+  risk_level: high
+  dependencies:
+    - step-1
+    - step-2
+    - step-3
+    - step-4
+  blocked_by: []

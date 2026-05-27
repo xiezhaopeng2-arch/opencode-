@@ -391,7 +391,7 @@ const handleCreateSubmit = async (formEl: FormInstance | undefined) => {
           startTime: createFormData.startTime,
           endTime: createFormData.endTime
         }
-        const res = await createCouponTemplate(data)
+        await createCouponTemplate(data)
         ElMessage.success('优惠券模板创建成功')
         createFormVisible.value = false
         loadTemplateList()
@@ -437,7 +437,7 @@ const handleEditSubmit = async (formEl: FormInstance | undefined) => {
           endTime: editFormData.endTime,
           status: editFormData.status
         }
-        const res = await updateCouponTemplate(editFormData.id, data)
+        await updateCouponTemplate(editFormData.id, data)
         ElMessage.success('优惠券模板更新成功')
         editFormVisible.value = false
         loadTemplateList()
@@ -464,7 +464,7 @@ const handleDelete = (row: CouponTemplate) => {
   ).then(async () => {
     loading.value = true
     try {
-      const res = await deleteCouponTemplate(row.id)
+      await deleteCouponTemplate(row.id)
       ElMessage.success('优惠券模板删除成功')
       loadTemplateList()
     } catch (error) {
@@ -508,7 +508,7 @@ const handleGrantSubmit = async (formEl: FormInstance | undefined) => {
           userIds,
           count: parseInt(grantFormData.count)
         }
-        const res = await batchGrantCoupons(data)
+        await batchGrantCoupons(data)
         ElMessage.success('优惠券发放成功')
         grantFormVisible.value = false
         loadTemplateList()

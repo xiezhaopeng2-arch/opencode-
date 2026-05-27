@@ -396,7 +396,7 @@ const handleDelete = async (row: TemplateItem) => {
 }
 
 // 手动发放
-const handleIssue = (row: TemplateItem) => {
+const handleIssue = (_row: TemplateItem) => {
   issueFormData.userId = 0
   issueDialogVisible.value = true
 }
@@ -415,11 +415,10 @@ const handleSubmit = async () => {
       endTime: formData.timeRange[1]
     }
     
-    let res
     if (dialogType.value === 'create') {
-      res = await createCouponTemplate(data)
+      await createCouponTemplate(data)
     } else {
-      res = await updateCouponTemplate(formData.id, data)
+      await updateCouponTemplate(formData.id, data)
     }
     
     ElMessage.success(dialogType.value === 'create' ? '创建成功' : '更新成功')

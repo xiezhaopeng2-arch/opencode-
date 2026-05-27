@@ -1,0 +1,180 @@
+# ============================================================
+# 广西规划馆文创商城 — Harness CI 铁闸
+# PR / push 到 main 时自动运行。不通过不允许合并。
+# 这是最后防线：即使 AI 本地跳过了 pre-commit，这里也会拦截。
+# ============================================================
+
+name: Harness Gate
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # -----------------------------------------------------------
+  # 后端门禁
+  # -----------------------------------------------------------
+  backend:
+    name: Backend (lint + typecheck + test + build)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test_password
+          MYSQL_DATABASE: creative_mall_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd="redis-cli ping" --health-interval=10s
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: creative-mall-server/package-lock.json
+
+      - name: Install dependencies
+        run: cd creative-mall-server && npm ci
+
+      - name: Generate Prisma Client
+        run: cd creative-mall-server && npx prisma generate
+
+      - name: Lint (zero tolerance)
+        run: cd creative-mall-server && npm run harness:lint
+
+      - name: Typecheck
+        run: cd creative-mall-server && npm run harness:typecheck
+
+      - name: Test
+        run: cd creative-mall-server && npm run harness:test
+        env:
+          DATABASE_URL: mysql://root:test_password@127.0.0.1:3306/creative_mall_test
+          JWT_SECRET: ci_test_secret_do_not_use_in_prod
+          REDIS_URL: redis://127.0.0.1:6379
+
+      - name: Build
+        run: cd creative-mall-server && npm run harness:build
+
+  # -----------------------------------------------------------
+  # CMS 门禁
+  # -----------------------------------------------------------
+  cms:
+    name: CMS (lint + typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: creative-mall-cms/package-lock.json
+
+      - name: Install dependencies
+        run: cd creative-mall-cms && npm ci
+
+      - name: Lint
+        run: cd creative-mall-cms && npm run harness:lint
+
+      - name: Typecheck
+        run: cd creative-mall-cms && npm run harness:typecheck
+
+      - name: Build
+        run: cd creative-mall-cms && npm run harness:build
+
+  # -----------------------------------------------------------
+  # 用户端门禁
+  # -----------------------------------------------------------
+  frontend:
+    name: Frontend (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: creative-mall/package-lock.json
+
+      - name: Install dependencies
+        run: cd creative-mall && npm ci
+
+      - name: Build H5
+        run: cd creative-mall && npm run harness:build
+
+  # -----------------------------------------------------------
+  # 安全检查
+  # -----------------------------------------------------------
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check .env not committed
+        run: |
+          if git ls-files | grep -q '^.env$'; then
+            echo "ERROR: .env file is tracked by git!"
+            exit 1
+          fi
+
+      - name: Check no hardcoded secrets
+        run: |
+          if grep -rn 'sk-[a-zA-Z0-9]\{20,\}' creative-mall-server/src --include='*.ts' 2>/dev/null; then
+            echo "ERROR: Possible hardcoded API key found!"
+            exit 1
+          fi
+          echo "No hardcoded secrets found"
+
+      - name: Check no backup files
+        run: |
+          COUNT=$(find . -name '*.backup*' -o -name '*.modified' | grep -v node_modules | wc -l)
+          if [ "$COUNT" -gt 0 ]; then
+            echo "WARNING: $COUNT backup files found (non-blocking)"
+          fi
+
+  # -----------------------------------------------------------
+  # 汇总
+  # -----------------------------------------------------------
+  gate-status:
+    name: Harness Gate Status
+    needs: [backend, cms, frontend, security]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Check results
+        run: |
+          echo "Backend:   ${{ needs.backend.result }}"
+          echo "CMS:       ${{ needs.cms.result }}"
+          echo "Frontend:  ${{ needs.frontend.result }}"
+          echo "Security:  ${{ needs.security.result }}"
+          if [ "${{ needs.backend.result }}" != "success" ] || \
+             [ "${{ needs.cms.result }}" != "success" ] || \
+             [ "${{ needs.frontend.result }}" != "success" ] || \
+             [ "${{ needs.security.result }}" != "success" ]; then
+            echo ""
+            echo "============================================"
+            echo " HARNESS GATE: FAILED"
+            echo " 请修复上方失败项后重新提交。"
+            echo "============================================"
+            exit 1
+          fi
+          echo ""
+          echo "============================================"
+          echo " HARNESS GATE: PASSED"
+          echo "============================================"

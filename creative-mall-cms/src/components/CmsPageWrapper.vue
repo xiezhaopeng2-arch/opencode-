@@ -23,7 +23,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { ElCard } from 'element-plus'
 import PageState from '@/components/PageState.vue'
 import { usePageState } from '@/composables/usePageState'
@@ -56,10 +55,6 @@ const props = withDefaults(defineProps<Props>(), {
     actionText: '重新加载'
   })
 })
-
-const emit = defineEmits<{
-  refresh: []
-}>()
 
 const pageState = usePageState()
 

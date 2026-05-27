@@ -49,7 +49,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { ElButton } from 'element-plus'
 
 export interface EmptyConfig {
@@ -74,7 +73,7 @@ interface Props {
   errorMessage?: string
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   loadingText: '加载中...',
   emptyConfig: () => ({
     title: '暂无数据'

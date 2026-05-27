@@ -30,6 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
   layout: 'total, sizes, prev, pager, next, jumper',
 })
 
+ 
 const emit = defineEmits<{
   (e: 'update:page', value: number): void
   (e: 'update:size', value: number): void

@@ -547,7 +547,7 @@ const handleProducts = (row: Promotion) => {
   loadPromotionProducts(row.id)
 }
 
-const loadPromotionProducts = async (promotionId: number) => {
+const loadPromotionProducts = async (_promotionId: number) => {
   productsLoading.value = true
   try {
     // 这里需要调用获取活动详情的API来获取商品列表

@@ -66,14 +66,12 @@
           <el-menu-item index="/customer-service/messages">客服消息</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="simulation">
+        <el-sub-menu index="retail-analysis">
           <template #title>
             <el-icon><TrendCharts /></el-icon>
-            <span>推演系统</span>
+            <span>零售分析</span>
           </template>
-          <el-menu-item index="/simulation/dashboard">基线概览</el-menu-item>
-          <el-menu-item index="/simulation/personas">画像详情</el-menu-item>
-          <el-menu-item index="/simulation/proposals">推演提案</el-menu-item>
+          <el-menu-item index="/retail-analysis/elasticity">品类弹性配置</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="system">

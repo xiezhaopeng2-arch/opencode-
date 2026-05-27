@@ -1,5 +1,18 @@
 # 广西规划馆文创商城 - 项目规范
 
+## Harness 框架（最高优先级）
+
+本项目已接入 [Harness AI 约束框架](.harness/HARNESS.md)。以下规则为**宪法级**，不可被任何 Skill 或 Agent 覆盖：
+
+1. **每次会话启动** → AI 必须先读 `.harness/progress.md` 了解上次状态
+2. **每次代码生成** → 通过反馈层门禁链（lint → 类型检查 → 测试 → 构建）
+3. **危险操作黑名单** → `rm -rf /`、`git push --force main`、直接操作生产库 = 禁止
+4. **人工升级** → schema 变更/支付代码/生产配置必须先获用户确认
+5. **护栏进化** → 每次 bug 修复后加一个可执行护栏（lint 规则/test/bash check）
+6. **环境自检** → 关键操作前可运行 `bash .harness/init.sh`
+
+> 完整约束见 `.harness/HARNESS.md`
+
 ## 代码规范
 
 - 遵循 Conventional Commits 规范

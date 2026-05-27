@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": ["CLAUDE.md", "AGENTS.md", ".opencode/skills/*/SKILL.md", ".opencode/agents/master-agent.md", ".opencode/agents/master-agent-fix.md"],
+  "instructions": [".harness/HARNESS.md", "CLAUDE.md", "AGENTS.md", ".opencode/skills/*/SKILL.md", ".opencode/agents/master-agent.md", ".opencode/agents/master-agent-fix.md"],
   "agent": {
     "easysdd": {
       "description": "使用 EasySDD 规约驱动开发工作流进行功能开发、bug修复和知识沉淀",

@@ -6,7 +6,9 @@
     "dev:h5": "uni",
     "build:h5": "uni build",
     "dev:mp-weixin": "uni -p mp-weixin",
-    "build:mp-weixin": "uni build -p mp-weixin"
+    "build:mp-weixin": "uni build -p mp-weixin",
+    "harness:gate": "npm run build:h5",
+    "harness:build": "npm run build:h5"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-alpha-5000720260327001",
