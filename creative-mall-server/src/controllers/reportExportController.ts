@@ -1,6 +1,6 @@
 import { Context } from 'koa';
 import { reportExportService } from '../services/reportExportService';
-import { success, fail } from '../utils/response';
+import { fail } from '../utils/response';
 
 export const reportExportController = {
   async exportReport(ctx: Context) {

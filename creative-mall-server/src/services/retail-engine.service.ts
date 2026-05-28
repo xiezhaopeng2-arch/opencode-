@@ -160,7 +160,7 @@ function safeNum(v: unknown, label?: string): number {
 /** 校验手工折扣别名不含 SQL 注入字符 */
 function validateManualDiscountAliases(aliases: readonly string[]): void {
   for (const a of aliases) {
-    if (/['\";\\]/.test(a)) {
+    if (/['";\\]/.test(a)) {
       throw new Error(`[RetailEngine] Unsafe manual discount alias detected: "${a}". Aliases must not contain quotes, semicolons, or backslashes.`);
     }
   }

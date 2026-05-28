@@ -1,6 +1,6 @@
 import { Context } from 'koa';
 import { retailEngine } from '../services/retail-engine.service';
-import { diagnose, getHeuristicFallback } from '../services/retailDiagnosisService';
+import { diagnose } from '../services/retailDiagnosisService';
 import { success, fail } from '../utils/response';
 import { RETAIL_CONFIG } from '../config/retail-ai.config';
 
@@ -39,6 +39,18 @@ export async function getRetailDiagnosis(ctx: Context) {
 
     const forceReload = ctx.query.forceReload === 'true';
     const result = await diagnose(start!, end!, forceReload);
+
+    // 后处理：AI 可能返回"捆绑清仓"，如果对应产品退货率 >= 25% 则强制纠偏
+    const df = result.diagnosis.decisionFramework;
+    if (df?.slowMovingGovernance?.suggestedAction === '捆绑清仓') {
+      const slowProd = result.matrix.summary?.slowMovingProducts?.find(
+        p => p.name === df.slowMovingGovernance.targetProduct,
+      );
+      if (slowProd && (slowProd.refundRate ?? 0) >= 25) {
+        df.slowMovingGovernance.suggestedAction = '暂停采购';
+        df.slowMovingGovernance.detail += ' [系统纠偏：退货率超25%，禁止捆绑清仓]';
+      }
+    }
 
     // 扁平化返回：把 diagnosis 字段展开到顶层（兼容旧版 API 格式）
     return success(ctx, {

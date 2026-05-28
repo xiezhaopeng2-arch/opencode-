@@ -167,8 +167,8 @@ const refundAuditData = ref<any>(null)
 const refundAuditForm = reactive({ reason: '' })
 const refundAuditOrderId = ref(0)
 
-function getStatusType(statusCode: number) {
-  const types: Record<number, string> = {
+function getStatusType(statusCode: number): 'primary' | 'success' | 'warning' | 'info' | 'danger' | '' {
+  const types: Record<number, 'primary' | 'success' | 'warning' | 'info' | 'danger' | ''> = {
     1: 'warning',
     2: 'primary',
     3: '',

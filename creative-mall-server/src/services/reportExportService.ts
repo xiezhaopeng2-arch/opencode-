@@ -18,7 +18,7 @@ export interface ExportResult {
 
 export const reportExportService = {
   async generateReport(options: ExportOptions): Promise<ExportResult> {
-    const { format, sections, dateStart, dateEnd, operatorId } = options;
+    const { format } = options;
 
     if (format === 'xlsx') {
       return await this.generateExcel(options);
@@ -91,7 +91,7 @@ export const reportExportService = {
       },
     });
 
-    Promise.all([salesStats, posSales]).then(([stats, pos]) => {
+    void Promise.all([salesStats, posSales]).then(([_stats, pos]) => {
       const totalSales = pos.reduce((s, p) => s + p.amount, 0);
       const totalProfit = pos.reduce((s, p) => s + (p.profit || 0), 0);
       const totalOrders = pos.length;
@@ -119,7 +119,7 @@ export const reportExportService = {
       { header: '毛利率', key: 'profitRate', width: 10 },
     ];
 
-    prisma.posSale.findMany({
+    void prisma.posSale.findMany({
       where: { saleTime: { gte: dateStart, lte: dateEnd } },
       orderBy: { saleTime: 'desc' },
     }).then(posSales => {
@@ -152,7 +152,7 @@ export const reportExportService = {
       { header: '平均单价', key: 'avgPrice', width: 12 },
     ];
 
-    prisma.posSale.findMany({
+    void prisma.posSale.findMany({
       where: { saleTime: { gte: dateStart, lte: dateEnd }, quantity: { gt: 0 } },
     }).then(posSales => {
       const categoryMap = new Map<string, { sales: number; orders: number }>();
@@ -189,7 +189,7 @@ export const reportExportService = {
       { header: '最后购买', key: 'lastOrder', width: 15 },
     ];
 
-    prisma.order.findMany({
+    void prisma.order.findMany({
       where: {
         createdAt: { gte: dateStart, lte: dateEnd },
         status: { notIn: [5, 7] },
@@ -237,7 +237,7 @@ export const reportExportService = {
       { header: '折扣', key: 'discount', width: 10 },
     ];
 
-    prisma.posSale.findMany({
+    void prisma.posSale.findMany({
       where: {
         saleTime: { gte: dateStart, lte: dateEnd },
         quantity: { gt: 0 },

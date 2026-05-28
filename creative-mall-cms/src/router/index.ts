@@ -286,6 +286,12 @@ const routes: RouteRecordRaw[] = [
               component: () => import('@/views/simulation/retail-elasticity.vue'),
               meta: { title: '品类弹性配置' },
             },
+            {
+              path: 'feedback',
+              name: 'RetailFeedback',
+              component: () => import('@/views/retail/feedback.vue'),
+              meta: { title: 'AI 决策反馈' },
+            },
           ],
         },
       {

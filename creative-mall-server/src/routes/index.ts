@@ -39,6 +39,7 @@ import adminSkusRoutes from './adminSkus';
 import adminMemberLevelRoutes from './adminMemberLevels';
 import retailAIRoutes from './retail-ai';
 import reportExportRoutes from './reportExport';
+import feedbackRoutes from './feedback';
 
 const router = new Router();
 
@@ -157,5 +158,8 @@ router.use(retailAIRoutes.routes(), retailAIRoutes.allowedMethods());
 
 // Report export routes - /api/export/report/*
 router.use('/api/export', reportExportRoutes.routes(), reportExportRoutes.allowedMethods());
+
+// Feedback routes - /api/retail/feedback/*
+router.use(feedbackRoutes.routes(), feedbackRoutes.allowedMethods());
 
 export default router;

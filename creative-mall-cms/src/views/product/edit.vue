@@ -348,14 +348,14 @@ async function handleSubmit() {
     const submitData = {
       name: form.name,
       categoryId: Number(form.categoryId),
-      price: Number(form.price), // 原价
-      salePrice: Number(form.price), // 销售价，这里假设与原价相同
+      price: String(form.price),
+      salePrice: String(form.price),
       stock: Number(form.stock),
-      images: JSON.stringify(form.images || []), // 数组转JSON字符串
-      content: form.description || '', // description映射到content
-      tags: '', // 暂时为空
+      images: JSON.stringify(form.images || []),
+      content: form.description || '',
+      tags: '',
       status: Number(form.status),
-      skus: prepareSkuData(), // 添加SKU数据
+      skus: prepareSkuData(),
     }
 
     if (isEdit.value) {

@@ -202,3 +202,23 @@ export const getAllCategoryElasticities = () => {
 export const runElasticityCalculate = (baselineId: string) => {
   return request.post<Record<string, any>>('/retail/elasticity/calculate', { baselineId })
 }
+
+// 提交 AI 决策反馈
+export const submitFeedback = (data: { text: string; role?: string; decisionId?: string }) => {
+  return request.post<{ ok: boolean }>('/retail/feedback', data)
+}
+
+// 获取反馈历史
+export const getFeedbackHistory = (limit = 20) => {
+  return request.get<Array<{ date: string; role: string; text: string; decisionId?: string }>>('/retail/feedback', { params: { limit } })
+}
+
+// AI 零售顾问对话
+export const chatWithAI = (data: { message: string }) => {
+  return request.post<{ reply: string }>('/retail/chat', data)
+}
+
+// 获取对话历史
+export const getChatHistory = (limit = 50) => {
+  return request.get<{ data: Array<{ role: 'user' | 'assistant'; content: string }> }>('/retail/chat', { params: { limit } })
+}

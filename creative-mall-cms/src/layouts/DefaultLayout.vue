@@ -73,6 +73,7 @@
           </template>
           <el-menu-item index="/retail-analysis/dashboard">大盘汇总</el-menu-item>
           <el-menu-item index="/retail-analysis/elasticity">品类弹性配置</el-menu-item>
+          <el-menu-item index="/retail-analysis/feedback">AI 决策反馈</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="system">

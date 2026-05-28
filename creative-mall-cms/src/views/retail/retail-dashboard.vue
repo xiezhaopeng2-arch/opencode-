@@ -50,7 +50,7 @@
               <el-tooltip content="实际到账金额（剔除退货后）" placement="top"><el-icon class="kpi-tip"><QuestionFilled /></el-icon></el-tooltip>
             </div>
             <div class="kpi-value primary">¥{{ formatMoney(summary!.actualPaid) }}</div>
-            <div class="kpi-comp" v-if="comparison">
+            <div class="kpi-comp" v-if="comparison && comparison.actualPaid > 0">
               <span :class="summary!.actualPaid - comparison.actualPaid >= 0 ? 'up' : 'down'">
                 {{ summary!.actualPaid - comparison.actualPaid >= 0 ? '↑' : '↓' }}
               </span>
@@ -60,8 +60,8 @@
           <div class="kpi-divider" />
           <div class="kpi-item">
             <div class="kpi-label">成交笔数</div>
-            <div class="kpi-value">¥{{ formatMoney(summary!.totalLineItems) }}<span class="kpi-unit"> 笔</span></div>
-            <div class="kpi-comp" v-if="comparison">
+            <div class="kpi-value">{{ summary!.totalLineItems }}<span class="kpi-unit"> 笔</span></div>
+            <div class="kpi-comp" v-if="comparison && comparison.totalLineItems > 0">
               <span :class="summary!.totalLineItems - comparison.totalLineItems >= 0 ? 'up' : 'down'">
                 {{ summary!.totalLineItems - comparison.totalLineItems >= 0 ? '↑' : '↓' }}
               </span>
@@ -72,7 +72,7 @@
           <div class="kpi-item">
             <div class="kpi-label">客单价</div>
             <div class="kpi-value">¥{{ summary!.avgOrderValue.toFixed(1) }}</div>
-            <div class="kpi-comp" v-if="comparison">
+            <div class="kpi-comp" v-if="comparison && comparison.avgOrderValue > 0">
               <span :class="summary!.avgOrderValue - comparison.avgOrderValue >= 0 ? 'up' : 'down'">
                 {{ summary!.avgOrderValue - comparison.avgOrderValue >= 0 ? '↑' : '↓' }}
               </span>
@@ -85,7 +85,7 @@
               <el-tooltip content="营收减去成本后的利润" placement="top"><el-icon class="kpi-tip"><QuestionFilled /></el-icon></el-tooltip>
             </div>
             <div class="kpi-value">¥{{ formatMoney(summary!.totalProfit) }}</div>
-            <div class="kpi-comp" v-if="comparison">
+            <div class="kpi-comp" v-if="comparison && comparison.totalProfit > 0">
               <span :class="summary!.totalProfit - comparison.totalProfit >= 0 ? 'up' : 'down'">
                 {{ summary!.totalProfit - comparison.totalProfit >= 0 ? '↑' : '↓' }}
               </span>
@@ -142,7 +142,7 @@ n                ({{ summary!.refundRate - comparison.refundRate >= 0 ? '+' : ''
                   :percentage="p.profitShare"
                   :stroke-width="12"
                   :format="() => p.profitShare + '%'"
-                  :color="idx === 0 ? '#f56c6c' : idx === 1 ? '#e6a23c' : '#67c23a'"
+                  :color="'#6366f1'"
                   class="profit-bar"
                 />
                 <span class="profit-yuan">¥{{ formatMoney(p.profit) }}</span>
