@@ -51,11 +51,18 @@
       <!-- 销售趋势图 -->
       <div class="trend-header">
         <span class="trend-title">销售趋势</span>
-        <el-radio-group v-model="granularity" @change="handleGranularityChange">
-          <el-radio-button value="hour">按小时</el-radio-button>
-          <el-radio-button value="day">按日</el-radio-button>
-          <el-radio-button value="month">按月</el-radio-button>
-        </el-radio-group>
+        <div class="trend-controls">
+          <el-radio-group v-model="granularity" @change="handleGranularityChange">
+            <el-radio-button value="hour">按小时</el-radio-button>
+            <el-radio-button value="day">按日</el-radio-button>
+            <el-radio-button value="month">按月</el-radio-button>
+          </el-radio-group>
+          <el-radio-group v-model="maType" @change="handleMaChange" style="margin-left: 12px">
+            <el-radio-button value="raw">原始</el-radio-button>
+            <el-radio-button value="ma7">MA7</el-radio-button>
+            <el-radio-button value="ma30">MA30</el-radio-button>
+          </el-radio-group>
+        </div>
       </div>
       <div class="trend-chart" ref="chartRef"></div>
 
@@ -135,6 +142,9 @@ const loading = ref(false)
 // 颗粒度
 const granularity = ref<'hour' | 'day' | 'month'>('day')
 
+// MA类型
+const maType = ref<'raw' | 'ma7' | 'ma30'>('raw')
+
 // 销售概览
 const summary = reactive({
   totalSales: 0,
@@ -210,7 +220,13 @@ const handleDateChange = () => {
 
 // 颗粒度切换
 const handleGranularityChange = () => {
+  pagination.page = 1
   loadData()
+}
+
+// MA类型切换
+const handleMaChange = () => {
+  updateChart()
 }
 
 // 重置筛选
@@ -247,24 +263,34 @@ const formatDate = (dateStr: string) => {
 // 更新图表
 const updateChart = () => {
   if (!chartRef.value) return
-  
+
   if (!chartInstance) {
     chartInstance = echarts.init(chartRef.value)
   }
-  
+
   const labels = trendData.value.map((item) => item.label)
-  const sales = trendData.value.map((item) => item.sales)
+  const sales = trendData.value.map((item) => {
+    if (maType.value === 'ma7') return item.ma7 ?? item.sales
+    if (maType.value === 'ma30') return item.ma30 ?? item.sales
+    return item.sales
+  })
   const orders = trendData.value.map((item) => item.orders)
-  
+
   const granularityTitle: Record<string, string> = {
     hour: '按小时',
     day: '按日',
     month: '按月',
   }
-  
+
+  const maTitle: Record<string, string> = {
+    raw: '',
+    ma7: '（7日均线）',
+    ma30: '（30日均线）',
+  }
+
   const option: echarts.EChartsOption = {
     title: {
-      text: `销售趋势（${granularityTitle[granularity.value] || '按日'}）`,
+      text: `销售趋势${maTitle[maType.value] || ''}（${granularityTitle[granularity.value] || '按日'}）`,
       left: 'center',
     },
     tooltip: {
@@ -274,7 +300,7 @@ const updateChart = () => {
       },
     },
     legend: {
-      data: ['销售额', '订单数'],
+      data: maType.value === 'raw' ? ['销售额', '订单数'] : [`${maType.value.toUpperCase()}销售额`, '订单数'],
       top: 30,
     },
     grid: {
@@ -306,14 +332,13 @@ const updateChart = () => {
     ],
     series: [
       {
-        name: '销售额',
+        name: maType.value === 'raw' ? '销售额' : `${maType.value.toUpperCase()}销售额`,
         type: 'line',
         yAxisIndex: 0,
         data: sales,
         smooth: true,
-        areaStyle: {
-          opacity: 0.3,
-        },
+        color: maType.value !== 'raw' ? '#e6a23c' : undefined,
+        areaStyle: maType.value === 'raw' ? { opacity: 0.3 } : undefined,
       },
       {
         name: '订单数',
@@ -324,7 +349,7 @@ const updateChart = () => {
       },
     ],
   }
-  
+
   chartInstance.setOption(option)
 }
 
@@ -400,11 +425,16 @@ onUnmounted(() => {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 12px;
-    
+
     .trend-title {
       font-size: 15px;
       font-weight: 600;
       color: #303133;
+    }
+
+    .trend-controls {
+      display: flex;
+      align-items: center;
     }
   }
   

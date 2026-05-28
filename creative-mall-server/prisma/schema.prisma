@@ -993,6 +993,35 @@ model SimResult {
   @@map("sim_results")
 }
 
+model TargetConfig {
+  id            Int      @id @default(autoincrement())
+  year          Int
+  month         Int
+  salesTarget   Float    @map("sales_target")
+  orderTarget   Int      @map("order_target")
+  avgOrderTarget Float   @map("avg_order_target")
+  refundRateCap Float    @map("refund_rate_cap")
+  marginFloor   Float    @map("margin_floor")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([year, month])
+  @@map("target_config")
+}
+
+model ExportRecord {
+  id         Int      @id @default(autoincrement())
+  format     String
+  sections   String
+  dateStart  DateTime @map("date_start")
+  dateEnd    DateTime @map("date_end")
+  fileSize   Int      @map("file_size")
+  operatorId Int?     @map("operator_id")
+  createdAt  DateTime @default(now())
+
+  @@map("export_record")
+}
+
 enum PaymentStatus {
   PENDING
   PROCESSING

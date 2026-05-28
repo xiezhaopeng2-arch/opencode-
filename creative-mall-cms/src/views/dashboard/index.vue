@@ -11,6 +11,11 @@
             <div class="stat-info">
               <div class="stat-value">{{ stats.orderCount }}</div>
               <div class="stat-label">今日订单</div>
+              <div class="stat-trend" :class="getTrendClass(stats.orderTrend)">
+                <span v-if="stats.orderTrend > 0">↑ +{{ stats.orderTrend.toFixed(1) }}%</span>
+                <span v-else-if="stats.orderTrend < 0">↓ {{ stats.orderTrend.toFixed(1) }}%</span>
+                <span v-else>— 0%</span>
+              </div>
             </div>
           </div>
         </el-card>
@@ -24,6 +29,29 @@
             <div class="stat-info">
               <div class="stat-value">¥{{ stats.salesAmount }}</div>
               <div class="stat-label">今日销售额</div>
+              <div class="stat-trend" :class="getTrendClass(stats.salesTrend)">
+                <span v-if="stats.salesTrend > 0">↑ +{{ stats.salesTrend.toFixed(1) }}%</span>
+                <span v-else-if="stats.salesTrend < 0">↓ {{ stats.salesTrend.toFixed(1) }}%</span>
+                <span v-else>— 0%</span>
+              </div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :sm="12" :md="6">
+        <el-card shadow="hover" class="stat-card clickable">
+          <div class="stat-content">
+            <div class="stat-icon" style="background-color: #e6a23c">
+              <el-icon size="28"><TrendCharts /></el-icon>
+            </div>
+            <div class="stat-info">
+              <div class="stat-value">{{ stats.grossMargin }}%</div>
+              <div class="stat-label">今日毛利率</div>
+              <div class="stat-trend" :class="getTrendClass(stats.grossMarginTrend)">
+                <span v-if="stats.grossMarginTrend > 0">↑ +{{ stats.grossMarginTrend.toFixed(1) }}%</span>
+                <span v-else-if="stats.grossMarginTrend < 0">↓ {{ stats.grossMarginTrend.toFixed(1) }}%</span>
+                <span v-else>— 0%</span>
+              </div>
             </div>
           </div>
         </el-card>
@@ -31,25 +59,17 @@
       <el-col :xs="24" :sm="12" :md="6">
         <el-card shadow="hover" class="stat-card clickable" @click="handleCardClick('users')">
           <div class="stat-content">
-            <div class="stat-icon" style="background-color: #e6a23c">
+            <div class="stat-icon" style="background-color: #f56c6c">
               <el-icon size="28"><User /></el-icon>
             </div>
             <div class="stat-info">
               <div class="stat-value">{{ stats.newUsers }}</div>
               <div class="stat-label">新增用户</div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="stat-card clickable" @click="handleCardClick('products')">
-          <div class="stat-content">
-            <div class="stat-icon" style="background-color: #f56c6c">
-              <el-icon size="28"><Goods /></el-icon>
-            </div>
-            <div class="stat-info">
-              <div class="stat-value">{{ stats.productCount }}</div>
-              <div class="stat-label">在售商品</div>
+              <div class="stat-trend" :class="getTrendClass(stats.userTrend)">
+                <span v-if="stats.userTrend > 0">↑ +{{ stats.userTrend.toFixed(1) }}%</span>
+                <span v-else-if="stats.userTrend < 0">↓ {{ stats.userTrend.toFixed(1) }}%</span>
+                <span v-else>— 0%</span>
+              </div>
             </div>
           </div>
         </el-card>
@@ -132,6 +152,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getDashboardOverview, type DashboardOverview } from '@/api/modules/statistics'
 import { ElMessage } from 'element-plus'
+import { TrendCharts } from '@element-plus/icons-vue'
 
 const router = useRouter()
 
@@ -141,17 +162,15 @@ const stats = reactive({
   salesAmount: '0.00',
   newUsers: 0,
   productCount: 0,
-})
-
-// 加载状态
-const loading = ref(false)
-
-// 趋势数据
-const trends = reactive({
+  grossMargin: 0,
+  grossMarginTrend: 0,
   orderTrend: 0,
   salesTrend: 0,
   userTrend: 0,
 })
+
+// 加载状态
+const loading = ref(false)
 
 // 加载Dashboard数据
 const loadDashboardData = async () => {
@@ -166,11 +185,13 @@ const loadDashboardData = async () => {
     stats.salesAmount = data.today.salesAmount.toFixed(2)
     stats.newUsers = data.today.newUsers
     stats.productCount = data.today.productCount
-    
+    stats.grossMargin = data.today.grossMargin ?? 0
+
     // 更新趋势数据
-    trends.orderTrend = data.trends.orderTrend
-    trends.salesTrend = data.trends.salesTrend
-    trends.userTrend = data.trends.userTrend
+    stats.orderTrend = data.trends.orderTrend
+    stats.salesTrend = data.trends.salesTrend
+    stats.userTrend = data.trends.userTrend
+    stats.grossMarginTrend = data.trends.grossMarginTrend ?? 0
     
     // 更新待处理事项
     if (data.pendingTasks) {
@@ -263,6 +284,13 @@ function handleCardClick(cardType: string) {
   }
 }
 
+// 趋势颜色
+function getTrendClass(value: number): string {
+  if (value > 0) return 'trend-up'
+  if (value < 0) return 'trend-down'
+  return 'trend-flat'
+}
+
 // 组件挂载时加载数据
 onMounted(() => {
   loadDashboardData()
@@ -316,6 +344,23 @@ onMounted(() => {
         font-size: 14px;
         color: #909399;
         margin-top: 5px;
+      }
+
+      .stat-trend {
+        font-size: 12px;
+        margin-top: 4px;
+
+        &.trend-up {
+          color: #67c23a;
+        }
+
+        &.trend-down {
+          color: #f56c6c;
+        }
+
+        &.trend-flat {
+          color: #909399;
+        }
       }
     }
   }

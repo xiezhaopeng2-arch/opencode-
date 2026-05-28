@@ -44,6 +44,8 @@ export interface SalesDetailTrend {
   label: string
   sales: number
   orders: number
+  ma7?: number
+  ma30?: number
 }
 
 export interface SalesDetailResponse {
@@ -68,6 +70,7 @@ export interface DashboardOverview {
     salesAmount: number
     newUsers: number
     productCount: number
+    grossMargin?: number
   }
   yesterday: {
     orderCount: number
@@ -79,6 +82,7 @@ export interface DashboardOverview {
     orderTrend: number
     salesTrend: number
     userTrend: number
+    grossMarginTrend: number
   }
   pendingTasks: {
     pendingPay: number
@@ -92,6 +96,18 @@ export interface DashboardOverview {
     amount: number
     status: number
   }>
+  movingAvg?: {
+    sales: number
+    orders: number
+  }
+  targetCompletion?: {
+    salesCurrent: number
+    salesTarget: number
+    salesRate: number
+    orderCurrent: number
+    orderTarget: number
+    orderRate: number
+  }
 }
 
 // 获取Dashboard概览数据

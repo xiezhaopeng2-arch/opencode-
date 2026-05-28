@@ -78,6 +78,34 @@ export interface AIDiagnosis {
   }
 }
 
+export interface CategorySummaryItem {
+  category: string
+  revenue: number
+  quantity: number
+  profit: number
+  margin: number
+  returnRate: number
+}
+
+export interface ProductProfitItem {
+  name: string
+  category: string
+  revenue: number
+  profit: number
+  quantity: number
+  profitShare: number
+}
+
+export interface ProductSlowItem {
+  name: string
+  category: string
+  revenue: number
+  quantity: number
+  score: number
+  refundRate: number
+  riskLabel: '滞销' | '高退货' | '滞销+高退货'
+}
+
 export interface AggregatedSummary {
   timeRange: { startDate: string; endDate: string }
   totalGmv: number
@@ -95,31 +123,29 @@ export interface AggregatedSummary {
   categoryBreakdown: CategorySummaryItem[]
   starProducts: ProductProfitItem[]
   slowMovingProducts: ProductSlowItem[]
+  discrepancy: {
+    gmv: number
+    refund: number
+    manualDiscount: number
+  }
+  staffVsVisitor: {
+    staffRevenue: number
+    staffOrders: number
+    visitorRevenue: number
+    visitorOrders: number
+  }
 }
 
-export interface CategorySummaryItem {
-  category: string
-  revenue: number
-  quantity: number
-  profit: number
-  margin: number
-  returnRate: number
-}
-
-export interface ProductProfitItem {
-  name: string
-  category: string
-  revenue: number
-  profit: number
-  quantity: number
-}
-
-export interface ProductSlowItem {
-  name: string
-  category: string
-  revenue: number
-  quantity: number
-  score: number
+export interface CompressedMatrix {
+  startTime: string
+  endTime: string
+  abcMatrix: ABCItem[]
+  trafficPattern: TrafficNode[]
+  promoElasticity: any[]
+  basketCorrelation: BasketCorrelation[]
+  refundAlerts: RefundAlert[]
+  summary?: AggregatedSummary
+  generatedAt: string
 }
 
 /* ===== API 方法 ===== */
@@ -135,7 +161,7 @@ export const getAIDiagnosis = (params?: {
 
 // 获取压缩分析矩阵
 export const getRetailMatrix = (params?: { startDate?: string; endDate?: string }) => {
-  return request.get<any>('/retail/matrix', { params })
+  return request.get<CompressedMatrix>('/retail/matrix', { params })
 }
 
 // 获取ABC品类盈利矩阵

@@ -8,11 +8,12 @@ export function success(ctx: Context, data?: unknown, message = 'success') {
   };
 }
 
-export function fail(ctx: Context, message: string, status = 400) {
+export function fail(ctx: Context, message: string, status = 400, errorCode?: string) {
   ctx.status = status;
   ctx.body = {
     code: status,
     message,
+    errorCode: errorCode || null,
     data: null,
   };
 

@@ -81,6 +81,7 @@
             <span>系统设置</span>
           </template>
           <el-menu-item index="/system/settings">系统设置</el-menu-item>
+          <el-menu-item index="/system/targets">经营目标</el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>

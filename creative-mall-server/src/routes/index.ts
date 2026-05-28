@@ -21,6 +21,7 @@ import pointsRoutes from './points';
 import pointsExchangeRoutes from './pointsExchange';
 import settingRoutes from './setting';
 import statRoutes from './stat';
+import targetRoutes from './target';
 import marketingRoutes from './marketing';
 import reviewRoutes from './review';
 import payRoutes from './pay';
@@ -37,6 +38,7 @@ import adminManageRoutes from './adminManage';
 import adminSkusRoutes from './adminSkus';
 import adminMemberLevelRoutes from './adminMemberLevels';
 import retailAIRoutes from './retail-ai';
+import reportExportRoutes from './reportExport';
 
 const router = new Router();
 
@@ -102,6 +104,9 @@ router.use('/api/settings', settingRoutes.routes(), settingRoutes.allowedMethods
 // Statistics routes - /api/stats/*
 router.use('/api/stats', statRoutes.routes(), statRoutes.allowedMethods());
 
+// Target config routes - /api/stats/targets/*
+router.use('/api/stats/targets', targetRoutes.routes(), targetRoutes.allowedMethods());
+
 // Marketing routes - /api/marketing/*
 router.use('/api/marketing', marketingRoutes.routes(), marketingRoutes.allowedMethods());
 
@@ -149,5 +154,8 @@ router.use(adminMemberLevelRoutes.routes(), adminMemberLevelRoutes.allowedMethod
 
 // Retail AI decision routes - /api/retail/*
 router.use(retailAIRoutes.routes(), retailAIRoutes.allowedMethods());
+
+// Report export routes - /api/export/report/*
+router.use('/api/export', reportExportRoutes.routes(), reportExportRoutes.allowedMethods());
 
 export default router;

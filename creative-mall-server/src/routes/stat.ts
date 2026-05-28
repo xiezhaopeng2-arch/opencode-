@@ -1,5 +1,7 @@
 import Router from 'koa-router';
 import { statController } from '../controllers/statController';
+import { retailEngine } from '../services/retail-engine.service';
+import { success, fail } from '../utils/response';
 import { adminAuth } from '../middlewares/auth';
 
 const router = new Router();
@@ -24,5 +26,19 @@ router.get('/products', statController.getProductStats);
 
 // POST /api/stats/calculate - 手动触发统计计算
 router.post('/calculate', statController.triggerCalculation);
+
+// GET /api/stats/customers - 客户价值分析
+router.get('/customers', async (ctx) => {
+  try {
+    const { startDate, endDate } = ctx.query;
+    const start = startDate ? new Date(String(startDate)) : new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const end = endDate ? new Date(String(endDate)) : new Date();
+    const data = await retailEngine.getCustomerAnalytics(start, end);
+    return success(ctx, data);
+  } catch (err: any) {
+    console.error('[Stats] Customer analytics failed:', err.message);
+    return fail(ctx, '客户分析计算失败', 500);
+  }
+});
 
 export default router;

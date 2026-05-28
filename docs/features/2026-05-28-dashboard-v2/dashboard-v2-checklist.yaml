@@ -1,0 +1,221 @@
+# dashboard-v2 实施清单
+# 从 dashboard-v2-design.md 第2.4节抽出
+# 每步含目标、变更文件、退出信号
+
+format_version: "1.0"
+feature: "2026-05-28-dashboard-v2"
+generated: "2026-05-28"
+
+rounds:
+
+  # ============================================================
+  # Round 1: 止血（P1）— 首页Dashboard增强 + 趋势图MA线
+  # ============================================================
+  - id: "R1-1"
+    step: "后端：statService 增强"
+    goal: "getDashboardOverview 返回 grossMargin, targetCompletion, movingAvg"
+    files:
+      - creative-mall-server/src/services/statService.ts
+      - creative-mall-server/src/controllers/statController.ts
+    checks:
+      - "TypeScript 0 errors"
+      - "GET /api/stats/dashboard 响应含 grossMargin 字段"
+      - "GET /api/stats/dashboard?withMovingAvg=true 响应含 movingAvg 数组"
+    exit: "API 返回新字段，回归套件通过"
+
+  - id: "R1-2"
+    step: "前端：首页Dashboard改造"
+    goal: "每个KPI卡片展示趋势箭头(↑↓) + 毛利率卡片"
+    files:
+      - creative-mall-cms/src/views/dashboard/index.vue
+    checks:
+      - "销售额卡片显示环比箭头和百分比"
+      - "新增毛利率卡片（el-card，含今日毛利率数值）"
+      - "趋势箭头颜色：涨绿色↑ 跌红色↓"
+    exit: "首页不再只有4个裸数字"
+
+  - id: "R1-3"
+    step: "前端：销售详情趋势图加MA线"
+    goal: "趋势图上可切换7日/30日移动均线"
+    files:
+      - creative-mall-cms/src/views/sales/Detail.vue
+    checks:
+      - "el-radio-group 切换到 7日MA → 图表显示 MA7 线"
+      - "el-radio-group 切换到 30日MA → 图表显示 MA30 线"
+      - "关闭时恢复原始折线"
+      - "数据不足时不画线、不报错"
+    exit: "切换MA toggle，图表平滑更新"
+
+  # ============================================================
+  # Round 2: 补基础（P1+P2）— 目标管理 + 报表导出 + 周转天数
+  # ============================================================
+  - id: "R2-1"
+    step: "数据库：Prisma Schema 新增 target_config + export_record"
+    goal: "两张新表就绪"
+    files:
+      - creative-mall-server/prisma/schema.prisma
+    checks:
+      - "npx prisma db push 成功"
+      - "target_config 表存在，@@unique(year,month) 生效"
+      - "export_record 表存在"
+    exit: "Prisma Client 可以操作新表"
+    human_confirm: true  # Schema 变更需人工确认
+
+  - id: "R2-2"
+    step: "后端：目标管理 CRUD"
+    goal: "/api/stats/targets 路由组完整"
+    files:
+      - creative-mall-server/src/services/targetService.ts (新建)
+      - creative-mall-server/src/controllers/targetController.ts (新建)
+      - creative-mall-server/src/routes/stat.ts (注册新路由)
+    checks:
+      - "POST /api/stats/targets → 创建/更新月目标"
+      - "GET /api/stats/targets?year=2026&month=5 → 返回目标配置"
+      - "DELETE /api/stats/targets/:id → 删除"
+      - "同月重复POST → upsert，不报错"
+    exit: "CRUD 四操作全部返回200"
+
+  - id: "R2-3"
+    step: "前端：目标配置页面"
+    goal: "CMS 系统设置下新增'经营目标'配置页"
+    files:
+      - creative-mall-cms/src/views/system/targets.vue (新建)
+      - creative-mall-cms/src/api/modules/statistics.ts (加 targets API)
+      - creative-mall-cms/src/router/index.ts (注册路由)
+    checks:
+      - "选择年/月 → 显示当月目标表单"
+      - "填写5个数值 → 保存 → 成功提示"
+      - "无目标月份 → 显示兜底说明"
+    exit: "管理员可自助设定月度经营目标"
+
+  - id: "R2-4"
+    step: "前端：首页+零售仪表盘加完成率显示"
+    goal: "Dashboard KPI卡片和零售仪表盘KPI Banner显示完成率"
+    files:
+      - creative-mall-cms/src/views/dashboard/index.vue
+      - creative-mall-cms/src/views/retail/retail-dashboard.vue
+    checks:
+      - "有目标时：销售额卡片显示 '¥12,500 / ¥150,000 (8.3%)'"
+      - "无目标时：显示 '未设定目标'"
+      - "超额指标绿色，落后指标红色"
+    exit: "每个KPI都有完成率参照"
+
+  - id: "R2-5"
+    step: "后端：报表导出服务"
+    goal: "PDF和Excel两种格式可导出"
+    files:
+      - creative-mall-server/src/services/reportExportService.ts (新建)
+      - creative-mall-server/src/controllers/reportExportController.ts (新建)
+      - creative-mall-server/src/routes/index.ts (注册 /api/export/*)
+    depend_on: ["R2-1"]
+    checks:
+      - "POST /api/export/report {format:'pdf'} → 返回 application/pdf"
+      - "POST /api/export/report {format:'xlsx'} → 返回 spreadsheet"
+      - "空数据范围 → 返回空报表，不报500"
+      - "PDF 文件大小 > 0"
+      - "Excel 至少含1个sheet"
+    exit: "两种格式均可下载"
+    note: "puppeteer 在 WSL 环境需先验证，若失败降级 html-pdf/pdfkit"
+
+  - id: "R2-6"
+    step: "前端：报表导出页面"
+    goal: "CMS 新增'经营报表'菜单项"
+    files:
+      - creative-mall-cms/src/views/report/export.vue (新建)
+      - creative-mall-cms/src/router/index.ts
+      - creative-mall-cms/src/layout/Sidebar.vue (菜单项)
+    checks:
+      - "日期范围选择器 + 5个section多选框"
+      - "点击'导出PDF'→ 浏览器下载PDF"
+      - "点击'导出Excel'→ 浏览器下载xlsx"
+      - "导出中显示loading"
+    exit: "非技术人员也能自助导出报表"
+
+  - id: "R2-7"
+    step: "后端：存货周转算子"
+    goal: "/api/retail/turnover 返回周转天数"
+    files:
+      - creative-mall-server/src/services/retail-engine.service.ts
+      - creative-mall-server/src/routes/retail-ai.ts
+    checks:
+      - "GET /api/retail/turnover → 返回产品列表 + 周转天数"
+      - "周转天数 = 库存 / 近30天日均销量"
+      - "状态标记正确：<30 healthy / 30-60 warning / >60 critical"
+    exit: "零售仪表盘新增周转天数卡片"
+
+  - id: "R2-8"
+    step: "前端：零售仪表盘加周转天数卡片"
+    goal: "retail-dashboard 左侧加周转天数 Top5"
+    files:
+      - creative-mall-cms/src/views/retail/retail-dashboard.vue
+    checks:
+      - "周转天数卡片在利润贡献度下方"
+      - "显示产品名+周转天数+状态标签"
+      - "critical 红色边框突出"
+    exit: "一眼看到哪些货压资金"
+
+  # ============================================================
+  # Round 3: 精细化（P2+P3）— 促销ROI + 客户价值分析
+  # ============================================================
+  - id: "R3-1"
+    step: "后端：促销ROI算子"
+    goal: "/api/retail/promo-roi 返回促销净收益"
+    files:
+      - creative-mall-server/src/services/retail-engine.service.ts
+      - creative-mall-server/src/routes/retail-ai.ts
+    checks:
+      - "GET /api/retail/promo-roi?startDate=&endDate= → 返回ROI列表"
+      - "增量毛利 > 0 且 净收益 > 0 → ROI > 1"
+      - "净收益 < 0 → ROI < 1 → '亏本'标签"
+    exit: "能回答'这个8折活动赚了还是亏了'"
+
+  - id: "R3-2"
+    step: "后端：客户价值分析服务"
+    goal: "/api/stats/customers 返回复购率+LTV+流失预警"
+    files:
+      - creative-mall-server/src/services/customerAnalyticsService.ts (新建)
+      - creative-mall-server/src/controllers/customerController.ts (新建)
+      - creative-mall-server/src/routes/stat.ts
+    checks:
+      - "GET /api/stats/customers → 返回复购率、平均LTV、流失预警数"
+      - "复购率 = 购买≥2次用户 / 总购买用户"
+      - "LTV = 所有用户总消费 / 总购买用户"
+      - "流失预警：lastOrder > 90天"
+    exit: "客户页展示复购率和流失预警"
+
+  - id: "R3-3"
+    step: "前端：客户分析页面"
+    goal: "CMS 新增'客户分析'菜单项"
+    files:
+      - creative-mall-cms/src/views/customer/analytics.vue (新建)
+      - creative-mall-cms/src/router/index.ts
+      - creative-mall-cms/src/layout/Sidebar.vue
+    checks:
+      - "复购率大数字 + 趋势说明"
+      - "平均LTV展示"
+      - "流失预警用户数 + 列表"
+      - "Top5高价值客户表格"
+    exit: "清楚知道谁在流失、谁最值钱"
+
+  # ============================================================
+  # 全局
+  # ============================================================
+  - id: "GLOBAL-1"
+    step: "Harness 质量门禁（每轮完成后运行）"
+    goal: "零回归"
+    checks:
+      - "bash .harness/init.sh 通过"
+      - "TypeScript 0 errors (server + CMS)"
+      - "ESLint 0 errors"
+      - "Build 成功 (三端)"
+      - "已有 API 响应字段无缺失（回归套件）"
+    exit: "全链路门禁绿灯"
+
+  - id: "GLOBAL-2"
+    step: "更新 TASKS.yaml + progress.md"
+    goal: "任务状态落盘"
+    checks:
+      - "TASKS.yaml 新增 7 个任务，状态正确"
+      - "progress.md 追加本会话记录"
+      - "每轮完成后标记 completed"
+    exit: "下次会话 AI 能接上进度"

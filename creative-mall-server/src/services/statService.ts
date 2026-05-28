@@ -44,6 +44,8 @@ export interface SalesDetailTrend {
   label: string
   sales: number
   orders: number
+  ma7?: number
+  ma30?: number
 }
 
 export interface SalesDetailResponse {
@@ -68,6 +70,7 @@ export interface DashboardOverview {
     salesAmount: number;
     newUsers: number;
     productCount: number;
+    grossMargin?: number;
   };
   yesterday: {
     orderCount: number;
@@ -76,9 +79,10 @@ export interface DashboardOverview {
     productCount: number;
   };
   trends: {
-    orderTrend: number; // 百分比
+    orderTrend: number;
     salesTrend: number;
     userTrend: number;
+    grossMarginTrend: number;
   };
   pendingTasks: {
     pendingPay: number;
@@ -92,6 +96,18 @@ export interface DashboardOverview {
     amount: number;
     status: number;
   }>;
+  movingAvg?: {
+    sales: number;
+    orders: number;
+  };
+  targetCompletion?: {
+    salesCurrent: number;
+    salesTarget: number;
+    salesRate: number;
+    orderCurrent: number;
+    orderTarget: number;
+    orderRate: number;
+  };
 }
 
 export const statService = {
@@ -116,7 +132,7 @@ export const statService = {
   },
 
   /**
-   * 获取指定日期的销售统计
+   * 获取指定日期的销售统计（数据源：PosSale 表，与零售仪表盘统一口径）
    */
   async getSalesStat(date: Date): Promise<SalesStatData> {
     const startOfDay = new Date(date);
@@ -124,43 +140,28 @@ export const statService = {
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    // 查询当日订单（非退款）
-    const orders = await prisma.order.findMany({
-      where: {
-        createdAt: {
-          gte: startOfDay,
-          lte: endOfDay,
-        },
-        status: {
-          notIn: [5, 7], // 排除退款中和已退款
-        },
-      },
-    });
+    // 单次 SQL 聚合，同时算销售额和退款
+    const rows: any[] = await prisma.$queryRaw`
+      SELECT
+        SUM(CASE WHEN quantity > 0 THEN amount ELSE 0 END) AS salesAmount,
+        COUNT(CASE WHEN quantity > 0 THEN 1 END) AS orderCount,
+        SUM(CASE WHEN quantity < 0 THEN ABS(amount) ELSE 0 END) AS refundAmount,
+        COUNT(CASE WHEN quantity < 0 THEN 1 END) AS refundCount
+      FROM pos_sales
+      WHERE saleTime BETWEEN ${startOfDay} AND ${endOfDay}
+    `;
 
-    // 查询退款订单
-    const refundOrders = await prisma.order.findMany({
-      where: {
-        createdAt: {
-          gte: startOfDay,
-          lte: endOfDay,
-        },
-        status: {
-          in: [5, 7], // 退款中和已退款
-        },
-      },
-    });
-
-    const orderCount = orders.length;
-    const salesAmount = orders.reduce((sum, order) => sum + order.payAmount, 0);
-    const avgAmount = orderCount > 0 ? salesAmount / orderCount : 0;
-    const refundCount = refundOrders.length;
-    const refundAmount = refundOrders.reduce((sum, order) => sum + order.payAmount, 0);
+    const r = rows[0] || {};
+    const orderCount = Number(r.orderCount) || 0;
+    const salesAmount = Number(r.salesAmount) || 0;
+    const refundCount = Number(r.refundCount) || 0;
+    const refundAmount = Number(r.refundAmount) || 0;
 
     return {
       date,
       orderCount,
       salesAmount,
-      avgAmount,
+      avgAmount: orderCount > 0 ? salesAmount / orderCount : 0,
       refundCount,
       refundAmount,
     };
@@ -188,17 +189,12 @@ export const statService = {
       },
     });
 
-    // 活跃用户数（当日有订单的用户）
+    // 活跃用户数（查 Order 表，用 Prisma ORM；userId 在 schema 中已是必填 NOT NULL）
     const activeOrders = await prisma.order.findMany({
       where: {
-        createdAt: {
-          gte: startOfDay,
-          lte: endOfDay,
-        },
+        createdAt: { gte: startOfDay, lte: endOfDay },
       },
-      select: {
-        userId: true,
-      },
+      select: { userId: true },
       distinct: ['userId'],
     });
     const activeUsers = activeOrders.length;
@@ -260,6 +256,102 @@ export const statService = {
     };
   },
 
+  async getGrossMargin(date: Date): Promise<number> {
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const posSales = await prisma.posSale.findMany({
+      where: {
+        saleTime: { gte: startOfDay, lte: endOfDay },
+        quantity: { gt: 0 },
+      },
+    });
+
+    if (posSales.length === 0) return 0;
+
+    const totalAmount = posSales.reduce((sum, p) => sum + p.amount, 0);
+    const totalProfit = posSales.reduce((sum, p) => sum + (p.profit || 0), 0);
+
+    return totalAmount > 0 ? (totalProfit / totalAmount) * 100 : 0;
+  },
+
+  async getMovingAverage(days: number = 30): Promise<{ sales: number; orders: number }> {
+    const endDate = new Date();
+    endDate.setHours(23, 59, 59, 999);
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+    startDate.setHours(0, 0, 0, 0);
+
+    const posSales = await prisma.posSale.findMany({
+      where: {
+        saleTime: { gte: startDate, lte: endDate },
+        quantity: { gt: 0 },
+      },
+    });
+
+    const dailyData = new Map<string, { sales: number; orders: number }>();
+    for (const pos of posSales) {
+      const dateKey = pos.saleTime.toISOString().split('T')[0];
+      if (!dailyData.has(dateKey)) {
+        dailyData.set(dateKey, { sales: 0, orders: 0 });
+      }
+      const data = dailyData.get(dateKey)!;
+      data.sales += pos.amount;
+      data.orders += 1;
+    }
+
+    if (dailyData.size === 0) return { sales: 0, orders: 0 };
+
+    const totalSales = Array.from(dailyData.values()).reduce((sum, d) => sum + d.sales, 0);
+    const totalOrders = Array.from(dailyData.values()).reduce((sum, d) => sum + d.orders, 0);
+
+    return {
+      sales: totalSales / dailyData.size,
+      orders: totalOrders / dailyData.size,
+    };
+  },
+
+  async getTargetCompletion(): Promise<{
+    salesCurrent: number; salesTarget: number; salesRate: number;
+    orderCurrent: number; orderTarget: number; orderRate: number;
+  } | null> {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+
+    const target = await prisma.targetConfig.findUnique({
+      where: { year_month: { year, month } },
+    });
+
+    if (!target) return null;
+
+    const startOfMonth = new Date(year, month - 1, 1);
+    const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999);
+
+    const posSales = await prisma.posSale.findMany({
+      where: {
+        saleTime: { gte: startOfMonth, lte: endOfMonth },
+        quantity: { gt: 0 },
+      },
+    });
+
+    const salesCurrent = posSales.reduce((sum, p) => sum + p.amount, 0);
+    const orderCurrent = posSales.length;
+    const salesRate = target.salesTarget > 0 ? (salesCurrent / target.salesTarget) * 100 : 0;
+    const orderRate = target.orderTarget > 0 ? (orderCurrent / target.orderTarget) * 100 : 0;
+
+    return {
+      salesCurrent,
+      salesTarget: target.salesTarget,
+      salesRate: Math.round(salesRate * 100) / 100,
+      orderCurrent,
+      orderTarget: target.orderTarget,
+      orderRate: Math.round(orderRate * 100) / 100,
+    };
+  },
+
   /**
    * 获取Dashboard概览数据
    */
@@ -314,12 +406,25 @@ export const statService = {
       },
     });
 
+    // 获取今日毛利率
+    const [todayGrossMargin, yesterdayGrossMargin, movingAvg, targetCompletion] = await Promise.all([
+      this.getGrossMargin(today),
+      this.getGrossMargin(yesterday),
+      this.getMovingAverage(30),
+      this.getTargetCompletion(),
+    ]);
+
+    const grossMarginTrend = yesterdayGrossMargin > 0
+      ? ((todayGrossMargin - yesterdayGrossMargin) / yesterdayGrossMargin) * 100
+      : 0;
+
     return {
       today: {
         orderCount: todaySales.orderCount,
         salesAmount: todaySales.salesAmount,
         newUsers: todayUsers.newUsers,
         productCount: todayProducts.activeProducts,
+        grossMargin: Math.round(todayGrossMargin * 100) / 100,
       },
       yesterday: {
         orderCount: yesterdaySales.orderCount,
@@ -331,6 +436,7 @@ export const statService = {
         orderTrend: Math.round(orderTrend * 100) / 100,
         salesTrend: Math.round(salesTrend * 100) / 100,
         userTrend: Math.round(userTrend * 100) / 100,
+        grossMarginTrend: Math.round(grossMarginTrend * 100) / 100,
       },
       pendingTasks: {
         pendingPay: pendingPayCount,
@@ -344,54 +450,120 @@ export const statService = {
         amount: o.payAmount,
         status: o.status,
       })),
+      movingAvg,
+      targetCompletion,
     };
   },
 
   /**
-   * 获取指定日期范围的销售统计
+   * 获取指定日期范围的销售统计（批量查询，一次SQL替代逐日循环）
    */
   async getSalesStats(startDate: Date, endDate: Date): Promise<SalesStatData[]> {
-    const stats: SalesStatData[] = [];
-    const currentDate = new Date(startDate);
-    
-    while (currentDate <= endDate) {
-      const stat = await this.getSalesStat(currentDate);
-      stats.push(stat);
-      currentDate.setDate(currentDate.getDate() + 1);
-    }
-    
-    return stats;
+    const start = new Date(startDate);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+
+    // 批量查询 PosSale，按天 GROUP BY
+    const rows: any[] = await prisma.$queryRaw`
+      SELECT
+        DATE(saleTime) AS date,
+        COUNT(CASE WHEN quantity > 0 THEN 1 END) AS orderCount,
+        SUM(CASE WHEN quantity > 0 THEN amount ELSE 0 END) AS salesAmount,
+        COUNT(CASE WHEN quantity < 0 THEN 1 END) AS refundCount,
+        SUM(CASE WHEN quantity < 0 THEN ABS(amount) ELSE 0 END) AS refundAmount
+      FROM pos_sales
+      WHERE saleTime BETWEEN ${start} AND ${end}
+      GROUP BY DATE(saleTime)
+      ORDER BY date ASC
+    `;
+
+    return rows.map((r: any) => {
+      const orderCount = Number(r.orderCount) || 0;
+      const salesAmount = Number(r.salesAmount) || 0;
+      return {
+        date: r.date,
+        orderCount,
+        salesAmount,
+        avgAmount: orderCount > 0 ? salesAmount / orderCount : 0,
+        refundCount: Number(r.refundCount) || 0,
+        refundAmount: Number(r.refundAmount) || 0,
+      };
+    });
   },
 
   /**
-   * 获取指定日期范围的用户统计
+   * 获取指定日期范围的用户统计（批量查询）
    */
   async getUserStats(startDate: Date, endDate: Date): Promise<UserStatData[]> {
+    const start = new Date(startDate);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+
+    // 总用户数（一次查询）
+    const totalUsers = await prisma.user.count();
+
+    // 按天统计新增用户
+    const newUserRows: any[] = await prisma.$queryRaw`
+      SELECT DATE(createdAt) AS date, COUNT(*) AS newUsers
+      FROM user
+      WHERE createdAt BETWEEN ${start} AND ${end}
+      GROUP BY DATE(createdAt)
+      ORDER BY date ASC
+    `;
+
+    // 按天统计活跃用户（Order 表有 userId，用 Prisma ORM 避免 MySQL 保留字）
+    const activeUserRows: any[] = await prisma.$queryRaw`
+      SELECT DATE(createdAt) AS date, COUNT(DISTINCT userId) AS activeUsers
+      FROM \`Order\`
+      WHERE createdAt BETWEEN ${start} AND ${end} AND userId IS NOT NULL
+      GROUP BY DATE(createdAt)
+      ORDER BY date ASC
+    `;
+
+    // 构建日期索引
+    const newUserMap = new Map(newUserRows.map((r: any) => [String(r.date), Number(r.newUsers)]));
+    const activeUserMap = new Map(activeUserRows.map((r: any) => [String(r.date), Number(r.activeUsers)]));
+
+    // 生成日期范围内的每一天
     const stats: UserStatData[] = [];
-    const currentDate = new Date(startDate);
-    
-    while (currentDate <= endDate) {
-      const stat = await this.getUserStat(currentDate);
-      stats.push(stat);
-      currentDate.setDate(currentDate.getDate() + 1);
+    const cur = new Date(start);
+    while (cur <= end) {
+      const key = cur.toISOString().split('T')[0];
+      stats.push({
+        date: new Date(cur),
+        totalUsers,
+        newUsers: newUserMap.get(key) || 0,
+        activeUsers: activeUserMap.get(key) || 0,
+      });
+      cur.setDate(cur.getDate() + 1);
     }
-    
     return stats;
   },
 
   /**
-   * 获取指定日期范围的商品统计
+   * 获取指定日期范围的商品统计（批量查询）
+   * 注意: totalProducts/activeProducts/totalSales 是全局快照，不随日期变化
    */
   async getProductStats(startDate: Date, endDate: Date): Promise<ProductStatData[]> {
+    // 全局快照（一次查询）
+    const [totalProducts, activeProducts, salesResult, lowStockCount] = await Promise.all([
+      prisma.product.count({ where: { isDelete: false } }),
+      prisma.product.count({ where: { status: 1, isDelete: false } }),
+      prisma.product.aggregate({ _sum: { sales: true }, where: { isDelete: false } }),
+      prisma.product.count({ where: { stock: { lt: 10 }, isDelete: false } }),
+    ]);
+
+    const totalSales = salesResult._sum.sales || 0;
     const stats: ProductStatData[] = [];
-    const currentDate = new Date(startDate);
-    
-    while (currentDate <= endDate) {
-      const stat = await this.getProductStat(currentDate);
-      stats.push(stat);
-      currentDate.setDate(currentDate.getDate() + 1);
+    const cur = new Date(startDate);
+    cur.setHours(0, 0, 0, 0);
+
+    while (cur <= endDate) {
+      stats.push({ date: new Date(cur), totalProducts, activeProducts, totalSales, lowStockCount });
+      cur.setDate(cur.getDate() + 1);
     }
-    
     return stats;
   },
 
@@ -597,6 +769,20 @@ export const statService = {
     const trend: SalesDetailTrend[] = Array.from(trendMap.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([label, data]) => ({ label, sales: data.sales, orders: data.orders }));
+
+    // 计算移动均值
+    const window7 = 7;
+    const window30 = 30;
+    const salesArr = trend.map(t => t.sales);
+    for (let i = 0; i < trend.length; i++) {
+      const endIdx = i;
+      const startIdx7 = Math.max(0, endIdx - window7 + 1);
+      const startIdx30 = Math.max(0, endIdx - window30 + 1);
+      const slice7 = salesArr.slice(startIdx7, endIdx + 1);
+      const slice30 = salesArr.slice(startIdx30, endIdx + 1);
+      trend[i].ma7 = slice7.reduce((s, v) => s + v, 0) / slice7.length;
+      trend[i].ma30 = slice30.reduce((s, v) => s + v, 0) / slice30.length;
+    }
 
     // 分页
     const pagedItems = items.slice((page - 1) * pageSize, page * pageSize);

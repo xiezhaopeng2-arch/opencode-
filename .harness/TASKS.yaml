@@ -151,6 +151,70 @@ tasks:
     created: "2026-05-26"
     updated: "2026-05-26"
 
+  # --- 大盘汇总模块 v2 (2026-05-28) ---
+  - id: "P1-006"
+    title: "首页Dashboard增强（展示趋势箭头+毛利率卡片）"
+    status: planned
+    priority: P1
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 1
+    created: "2026-05-28"
+
+  - id: "P1-007"
+    title: "趋势图加7日/30日移动均线"
+    status: planned
+    priority: P1
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 1
+    created: "2026-05-28"
+
+  - id: "P1-008"
+    title: "目标管理系统（月度目标CRUD+完成率展示）"
+    status: planned
+    priority: P1
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 2
+    created: "2026-05-28"
+
+  - id: "P2-004"
+    title: "报表导出PDF+Excel（服务端渲染）"
+    status: planned
+    priority: P2
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 2
+    created: "2026-05-28"
+
+  - id: "P2-005"
+    title: "存货周转天数计算+展示"
+    status: planned
+    priority: P2
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 2
+    created: "2026-05-28"
+
+  - id: "P2-006"
+    title: "促销ROI净收益计算"
+    status: planned
+    priority: P2
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 3
+    created: "2026-05-28"
+
+  - id: "P3-004"
+    title: "客户价值分析（复购率/LTV/流失预警）"
+    status: planned
+    priority: P3
+    agent: agent-2-cms
+    feature: "2026-05-28-dashboard-v2"
+    round: 3
+    created: "2026-05-28"
+
 # ============================================================
 # 已完成
 # ============================================================

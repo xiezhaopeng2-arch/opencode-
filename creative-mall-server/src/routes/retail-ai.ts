@@ -44,8 +44,9 @@ router.get('/matrix', async (ctx) => {
     const matrix = await retailEngine.getCompressedMatrix(start, end);
     return success(ctx, matrix);
   } catch (err: any) {
-    console.error('[RetailAI] Matrix generation failed:', err.message);
-    return fail(ctx, '数仓压缩数据生成失败', 500);
+    console.error('[RetailAI] Matrix generation failed:', err.message, err.stack);
+    const msg = err && err.message ? err.message : String(err);
+    return fail(ctx, '数仓压缩数据生成失败: ' + msg.substring(0, 100), 500);
   }
 });
 
@@ -193,6 +194,19 @@ router.patch('/baselines/:id/activate', async (ctx) => {
     return success(ctx, { message: '基线已激活' });
   } catch (err: any) {
     return fail(ctx, '基线激活失败', 500);
+  }
+});
+
+router.get('/promo-roi', async (ctx) => {
+  try {
+    const { startDate, endDate } = ctx.query;
+    const start = startDate ? new Date(String(startDate)) : new Date(Date.now() - RETAIL_CONFIG.analysis.defaultDays * 24 * 60 * 60 * 1000);
+    const end = endDate ? new Date(String(endDate)) : new Date();
+    const data = await retailEngine.calcPromoROI(start, end);
+    return success(ctx, data);
+  } catch (err: any) {
+    console.error('[RetailAI] PromoROI failed:', err.message);
+    return fail(ctx, '促销ROI计算失败', 500);
   }
 });
 

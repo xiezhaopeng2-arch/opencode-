@@ -329,12 +329,21 @@ export async function diagnose(
 
   const matrix = await retailEngine.getCompressedMatrix(startDate, endDate);
 
+  // 尝试 AI 诊断，失败则内部降级（不再向上抛异常）
   try {
     const diagnosis = await callDeepSeekWithRetry(matrix);
     DIAGNOSIS_CACHE.set(cacheKey, { expireTime: Date.now() + ttlMs, data: diagnosis });
     return { source: 'realtime_ai', diagnosis, matrix, generatedAt: new Date().toISOString() };
   } catch (aiErr: any) {
-    console.error('[RetailDiagnosis] DeepSeek call failed:', aiErr.message);
-    throw new Error('AI 分析服务暂不可用：' + (aiErr.message || '网络超时，请稍后重试'));
+    console.error('[RetailDiagnosis] DeepSeek failed, falling back to heuristic:', aiErr.message);
+    const fallback = getHeuristicFallback(matrix);
+    DIAGNOSIS_CACHE.set(cacheKey, { expireTime: Date.now() + ttlMs, data: fallback });
+    return {
+      source: 'fallback_heuristic',
+      message: '大模型算力拥堵，已无缝激活本地静态专家规则引擎',
+      diagnosis: fallback,
+      matrix,
+      generatedAt: new Date().toISOString(),
+    };
   }
 }

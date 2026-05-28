@@ -39,6 +39,7 @@
     "axios": "^1.15.2",
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.1",
+    "exceljs": "^4.4.0",
     "express-validator": "^7.3.2",
     "ioredis": "^5.3.2",
     "joi": "^17.12.1",

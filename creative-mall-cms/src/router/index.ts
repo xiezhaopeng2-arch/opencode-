@@ -102,6 +102,12 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/views/user/member.vue'),
             meta: { title: '会员等级管理' },
           },
+          {
+            path: 'customer/analytics',
+            name: 'CustomerAnalytics',
+            component: () => import('@/views/customer/analytics.vue'),
+            meta: { title: '客户价值分析' },
+          },
         ],
       },
       {
@@ -299,6 +305,12 @@ const routes: RouteRecordRaw[] = [
             name: 'AdminManagement',
             component: () => import('@/views/system/admin.vue'),
             meta: { title: '管理员管理' },
+          },
+          {
+            path: 'targets',
+            name: 'TargetManagement',
+            component: () => import('@/views/system/targets.vue'),
+            meta: { title: '经营目标' },
           },
         ],
       },

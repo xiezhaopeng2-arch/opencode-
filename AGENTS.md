@@ -73,6 +73,26 @@
 | 同行评审 | `auto-review-loop` / `research-review` |
 | 公式推导 | `formula-derivation` / `proof-writer` |
 
+### CodeStable 工作流（按需自动调用）
+
+| 任务场景 | 自动触发 Skill |
+|---------|--------------|
+| 分析已有模块质量、角色视角评价 | `cs-module-review` |
+| 新功能开发（完整流程） | `cs-feat` |
+| 方案设计 + checklist | `cs-feat-design` |
+| 快速模式直接开干 | `cs-feat-ff` |
+| 分步实现 | `cs-feat-impl` |
+| 验收闭环 | `cs-feat-accept` |
+| 架构维护 | `cs-arch` |
+| Bug 修复全流程 | `cs-issue` → `cs-issue-report` / `cs-issue-analyze` / `cs-issue-fix` |
+| 项目进度审计（对着清单查） | `cs-audit` |
+| 外部方案可行性审计 | `cs-proposal-audit` |
+| 交付验收（跑 build/test/lint） | `cs-delivery-acceptance` |
+| 技术选型/架构决定归档 | `cs-decide` |
+| 踩坑/经验沉淀 | `cs-learn` |
+| 讨论模糊想法 | `cs-brainstorm` |
+| 大需求规划 + 子 feature 拆解 | `cs-roadmap` |
+
 ### projectinit 工作流
 
 项目治理骨架初始化器，用于新项目的初始化和需求收集。

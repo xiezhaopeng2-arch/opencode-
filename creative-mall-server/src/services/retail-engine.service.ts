@@ -41,6 +41,34 @@ export interface RefundAlert {
   refundRate: number;
 }
 
+export interface PromoROIItem {
+  productName: string;
+  promoName: string;
+  promoPeriod: string;
+  sellingPrice: number;
+  originalPrice: number;
+  quantity: number;
+  incrementalRevenue: number;
+  incrementalProfit: number;
+  discountCost: number;
+  netBenefit: number;
+  roi: number;
+}
+
+export interface CustomerAnalyticsData {
+  totalBuyers: number;
+  repurchaseRate: number;
+  avgLTV: number;
+  churnWarningCount: number;
+  topBuyers: Array<{
+    userId: number;
+    nickname: string;
+    totalSpent: number;
+    orderCount: number;
+    lastOrderDate: string;
+  }>;
+}
+
 export interface CategorySummaryItem {
   category: string;
   revenue: number;
@@ -56,6 +84,7 @@ export interface ProductProfitItem {
   revenue: number;
   profit: number;
   quantity: number;
+  profitShare: number;  // 利润贡献度百分比
 }
 
 export interface ProductSlowItem {
@@ -63,7 +92,9 @@ export interface ProductSlowItem {
   category: string;
   revenue: number;
   quantity: number;
-  score: number;  // Q4: 多维评分
+  score: number;
+  refundRate: number;   // 退货率
+  riskLabel: '滞销' | '高退货' | '滞销+高退货';  // 风险标签
 }
 
 export interface AggregatedSummary {
@@ -72,17 +103,30 @@ export interface AggregatedSummary {
   actualPaid: number;
   totalProfit: number;
   avgMargin: number;
-  totalLineItems: number;  // Q1: 有效销售条目数（近似订单数）
+  totalLineItems: number;
   refundCount: number;
   refundAmount: number;
   refundRate: number;
   avgOrderValue: number;
   manualDiscountRate: number;
-  manualDiscountAvgMagnitude: number | null;  // Q10: 平均折扣力度(%)，100=无折扣
-  paymentDistribution: Record<string, number>;  // Q3: 按金额统计
+  manualDiscountAvgMagnitude: number | null;
+  paymentDistribution: Record<string, number>;
   categoryBreakdown: CategorySummaryItem[];
   starProducts: ProductProfitItem[];
   slowMovingProducts: ProductSlowItem[];
+  // 差额拆解
+  discrepancy: {
+    gmv: number;        // totalGmv - actualPaid + refundAmount
+    refund: number;     // 退货让利
+    manualDiscount: number;  // 手工折扣让利（估算）
+  };
+  // 饭卡vs散客分群
+  staffVsVisitor: {
+    staffRevenue: number;
+    staffOrders: number;
+    visitorRevenue: number;
+    visitorOrders: number;
+  };
 }
 
 export interface CompressedMatrix {
@@ -101,6 +145,25 @@ export interface CompressedMatrix {
 
 function round(v: number): number {
   return Math.round(v * 100) / 100;
+}
+
+/** 安全数值转换：NaN/Infinity → 0，并打 warn 日志 */
+function safeNum(v: unknown, label?: string): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) {
+    if (label) console.warn(`[RetailEngine] safeNum: NaN/Infinity detected for "${label}", fallback to 0. Raw:`, v);
+    return 0;
+  }
+  return n;
+}
+
+/** 校验手工折扣别名不含 SQL 注入字符 */
+function validateManualDiscountAliases(aliases: readonly string[]): void {
+  for (const a of aliases) {
+    if (/['\";\\]/.test(a)) {
+      throw new Error(`[RetailEngine] Unsafe manual discount alias detected: "${a}". Aliases must not contain quotes, semicolons, or backslashes.`);
+    }
+  }
 }
 
 function normalizeEndDate(endDate: Date): Date {  // Q12: endDate 无时间部分时补全
@@ -325,6 +388,7 @@ export const retailEngine = {
    */
   async calcAggregatedSummary(startTime: Date, endTime: Date): Promise<AggregatedSummary> {
     const aliases = RETAIL_CONFIG.analysis.manualDiscountAliases;
+    validateManualDiscountAliases(aliases);  // 安全校验
     const likeClauses = aliases.map(a => `promotionFlag LIKE '%${a}%'`).join(' OR ');
     const normalizedEnd = normalizeEndDate(endTime);  // Q12
 
@@ -349,9 +413,9 @@ export const retailEngine = {
     // 1. 支付分布（Q3: 按金额）
     const payDist: Record<string, number> = {};
     for (const r of rows) {
-      if (Number(r.qty) > 0) {
+      if (safeNum(r.qty, 'qty') > 0) {
         const ch = classifyPaymentChannel(String(r.transactionType));
-        payDist[ch] = (payDist[ch] || 0) + Number(r.paid);
+        payDist[ch] = (payDist[ch] || 0) + safeNum(r.paid, 'paid');
       }
     }
 
@@ -359,10 +423,10 @@ export const retailEngine = {
     const catMap = new Map<string, { revenue: number; qty: number; refundQty: number; profit: number }>();
     for (const r of rows) {
       const c = catMap.get(String(r.category)) || { revenue: 0, qty: 0, refundQty: 0, profit: 0 };
-      c.revenue += Number(r.paid);
-      c.profit += Number(r.profit);
-      c.qty += Number(r.qty);
-      c.refundQty += Number(r.refundQty);
+      c.revenue += safeNum(r.paid, 'paid');
+      c.profit += safeNum(r.profit, 'profit');
+      c.qty += safeNum(r.qty, 'qty');
+      c.refundQty += safeNum(r.refundQty, 'refundQty');
       catMap.set(String(r.category), c);
     }
 
@@ -370,10 +434,10 @@ export const retailEngine = {
     const prodMap = new Map<string, { name: string; category: string; revenue: number; profit: number; qty: number; refundQty: number }>();
     for (const r of rows) {
       const p = prodMap.get(String(r.productName)) || { name: String(r.productName), category: String(r.category), revenue: 0, profit: 0, qty: 0, refundQty: 0 };
-      p.revenue += Number(r.paid);
-      p.profit += Number(r.profit);
-      p.qty += Number(r.qty);
-      p.refundQty += Number(r.refundQty);
+      p.revenue += safeNum(r.paid, 'paid');
+      p.profit += safeNum(r.profit, 'profit');
+      p.qty += safeNum(r.qty, 'qty');
+      p.refundQty += safeNum(r.refundQty, 'refundQty');
       prodMap.set(String(r.productName), p);
     }
 
@@ -383,15 +447,15 @@ export const retailEngine = {
     let avgManualDiscountSum = 0, manualDiscountSumCount = 0;
 
     for (const r of rows) {
-      totalGmv += Number(r.gmv);
-      actualPaid += Number(r.paid);
-      totalProfit += Number(r.profit);
-      totalLineItems += (Number(r.qty) > 0 ? 1 : 0);
-      refundCount += (Number(r.refundQty) > 0 ? 1 : 0);
-      refundAmount += Number(r.refundAmt);
-      manualDiscountCount += Number(r.manualDiscountCt);
+      totalGmv += safeNum(r.gmv, 'gmv');
+      actualPaid += safeNum(r.paid, 'paid');
+      totalProfit += safeNum(r.profit, 'profit');
+      totalLineItems += (safeNum(r.qty, 'qty') > 0 ? 1 : 0);
+      refundCount += (safeNum(r.refundQty, 'refundQty') > 0 ? 1 : 0);
+      refundAmount += safeNum(r.refundAmt, 'refundAmt');
+      manualDiscountCount += safeNum(r.manualDiscountCt, 'manualDiscountCt');
       if (r.avgManualDiscount != null) {
-        avgManualDiscountSum += Number(r.avgManualDiscount);
+        avgManualDiscountSum += safeNum(r.avgManualDiscount, 'avgManualDiscount');
         manualDiscountSumCount++;
       }
     }
@@ -423,17 +487,219 @@ export const retailEngine = {
       })),
       starProducts: [...prodMap.values()]
         .sort((a, b) => b.profit - a.profit)
-        .slice(0, RETAIL_CONFIG.analysis.starProductsLimit)  // Q7
-        .map(p => ({ name: p.name, category: p.category, revenue: round(p.revenue), profit: round(p.profit), quantity: p.qty })),
-      slowMovingProducts: [...prodMap.values()]  // Q4: 多维评分
+        .slice(0, RETAIL_CONFIG.analysis.starProductsLimit)
         .map(p => {
-          const refundRate = p.qty + p.refundQty > 0 ? p.refundQty / (p.qty + p.refundQty) : 0;
+          const profitShare = totalProfit > 0 ? Math.round((p.profit / totalProfit) * 1000) / 10 : 0;
+          return { name: p.name, category: p.category, revenue: round(p.revenue), profit: round(p.profit), quantity: p.qty, profitShare };
+        }),
+      slowMovingProducts: [...prodMap.values()]
+        .map(p => {
+          const refundRate = p.qty + p.refundQty > 0 ? Math.round((p.refundQty / (p.qty + p.refundQty)) * 1000) / 10 : 0;
           const score = refundRate * 0.6 + (1 / (p.qty + 1)) * 0.4;
-          return { ...p, score };
+          let riskLabel: '滞销' | '高退货' | '滞销+高退货' = '滞销';
+          if (refundRate > 20 && p.qty <= 0) riskLabel = '高退货';
+          else if (refundRate > 20) riskLabel = '滞销+高退货';
+          return { name: p.name, category: p.category, revenue: round(p.revenue), quantity: p.qty, score, refundRate, riskLabel };
         })
         .sort((a, b) => b.score - a.score)
-        .slice(0, RETAIL_CONFIG.analysis.slowMovingProductsLimit)  // Q7
-        .map(p => ({ name: p.name, category: p.category, revenue: round(p.revenue), quantity: p.qty, score: p.score })),
+        .slice(0, RETAIL_CONFIG.analysis.slowMovingProductsLimit),
+      // 差额拆解
+      discrepancy: {
+        gmv: round(totalGmv - actualPaid + refundAmount),
+        refund: round(refundAmount),
+        manualDiscount: manualDiscountCount > 0 && manualDiscountAvgMagnitude
+          ? Math.round(totalGmv * (1 - manualDiscountAvgMagnitude / 100) * 0.1)
+          : 0,
+      },
+      // 饭卡vs散客分群
+      staffVsVisitor: (() => {
+        let staffRevenue = 0, staffOrders = 0, visitorRevenue = 0, visitorOrders = 0;
+        for (const r of rows) {
+          const ch = classifyPaymentChannel(String(r.transactionType));
+          if (ch === '饭卡') {
+            staffRevenue += Number(r.paid);
+            if (Number(r.qty) > 0) staffOrders++;
+          } else {
+            visitorRevenue += Number(r.paid);
+            if (Number(r.qty) > 0) visitorOrders++;
+          }
+        }
+        return { staffRevenue: round(staffRevenue), staffOrders, visitorRevenue: round(visitorRevenue), visitorOrders };
+      })(),
+    };
+  },
+
+  /**
+   * 计算促销ROI
+   * 增量毛利 - 让利成本 = 净收益
+   * ROI > 1 赚钱，< 1 亏本
+   */
+  async calcPromoROI(startTime: Date, endTime: Date): Promise<PromoROIItem[]> {
+    const rows = await prisma.$queryRaw<any[]>`
+      SELECT
+        productName,
+        promotionFlag,
+        saleTime,
+        originalPrice,
+        sellingPrice,
+        quantity,
+        amount,
+        profit
+      FROM pos_sales
+      WHERE saleTime BETWEEN ${startTime} AND ${endTime}
+        AND quantity > 0
+        AND promotionFlag IS NOT NULL
+        AND promotionFlag != ''
+      ORDER BY productName, saleTime
+    `;
+
+    if (rows.length === 0) return [];
+
+    const promoMap = new Map<string, {
+      productName: string;
+      promoName: string;
+      dates: string[];
+      normalPrices: number[];
+      promoPrices: number[];
+      quantities: number[];
+      profits: number[];
+    }>();
+
+    for (const row of rows) {
+      const key = `${row.productName}_${row.promotionFlag}`;
+      if (!promoMap.has(key)) {
+        promoMap.set(key, {
+          productName: String(row.productName || ''),
+          promoName: String(row.promotionFlag || '促销'),
+          dates: [],
+          normalPrices: [],
+          promoPrices: [],
+          quantities: [],
+          profits: [],
+        });
+      }
+      const entry = promoMap.get(key)!;
+      entry.dates.push(new Date(row.saleTime).toISOString().split('T')[0]);
+      entry.normalPrices.push(Number(row.originalPrice) || 0);
+      entry.promoPrices.push(Number(row.sellingPrice) || 0);
+      entry.quantities.push(Number(row.quantity) || 0);
+      entry.profits.push(Number(row.profit) || 0);
+    }
+
+    const results: PromoROIItem[] = [];
+    for (const [, entry] of promoMap) {
+      const normalAvg = entry.normalPrices.length > 0
+        ? entry.normalPrices.reduce((s, v) => s + v, 0) / entry.normalPrices.length
+        : entry.promoPrices[0];
+
+      const totalQty = entry.quantities.reduce((s, v) => s + v, 0);
+      const totalProfit = entry.profits.reduce((s, v) => s + v, 0);
+
+      const expectedRevenue = normalAvg * totalQty;
+      const actualRevenue = entry.promoPrices.reduce((s, p, i) => s + p * entry.quantities[i], 0);
+      const incrementalRevenue = Math.max(0, actualRevenue - expectedRevenue);
+
+      const normalProfit = (normalAvg > 0 ? (normalAvg - (normalAvg - totalProfit / totalQty)) * totalQty : 0);
+      const incrementalProfit = Math.max(0, totalProfit - normalProfit);
+
+      const discountCost = expectedRevenue - actualRevenue;
+      const netBenefit = incrementalProfit - discountCost;
+      const roi = discountCost > 0 ? incrementalProfit / discountCost : 0;
+
+      const startDate = entry.dates[0];
+      const endDate = entry.dates[entry.dates.length - 1];
+      const period = startDate === endDate ? startDate : `${startDate} ~ ${endDate}`;
+
+      results.push({
+        productName: entry.productName,
+        promoName: entry.promoName,
+        promoPeriod: period,
+        sellingPrice: round(entry.promoPrices[0]),
+        originalPrice: round(normalAvg),
+        quantity: totalQty,
+        incrementalRevenue: round(incrementalRevenue),
+        incrementalProfit: round(incrementalProfit),
+        discountCost: round(discountCost),
+        netBenefit: round(netBenefit),
+        roi: round(roi * 100) / 100,
+      });
+    }
+
+    return results.sort((a, b) => b.netBenefit - a.netBenefit);
+  },
+
+  /**
+   * 获取客户价值分析
+   * 复购率 = 购买≥2次 / 总购买用户
+   * LTV = 总消费 / 总购买用户
+   * 流失预警: >90天未购买
+   */
+  async getCustomerAnalytics(startTime: Date, endTime: Date): Promise<CustomerAnalyticsData> {
+    const orders = await prisma.order.findMany({
+      where: {
+        createdAt: { gte: startTime, lte: endTime },
+        status: { notIn: [5, 7] },
+      },
+      select: {
+        userId: true,
+        payAmount: true,
+        createdAt: true,
+      },
+    });
+
+    if (orders.length === 0) {
+      return {
+        totalBuyers: 0,
+        repurchaseRate: 0,
+        avgLTV: 0,
+        churnWarningCount: 0,
+        topBuyers: [],
+      };
+    }
+
+    const userMap = new Map<number, { spent: number; count: number; lastDate: Date }>();
+    for (const order of orders) {
+      if (!userMap.has(order.userId)) {
+        userMap.set(order.userId, { spent: 0, count: 0, lastDate: order.createdAt });
+      }
+      const data = userMap.get(order.userId)!;
+      data.spent += order.payAmount;
+      data.count += 1;
+      if (order.createdAt > data.lastDate) {
+        data.lastDate = order.createdAt;
+      }
+    }
+
+    const totalBuyers = userMap.size;
+    const repeatBuyers = Array.from(userMap.values()).filter(u => u.count >= 2).length;
+    const repurchaseRate = totalBuyers > 0 ? (repeatBuyers / totalBuyers) * 100 : 0;
+    const totalSpent = Array.from(userMap.values()).reduce((s, u) => s + u.spent, 0);
+    const avgLTV = totalBuyers > 0 ? totalSpent / totalBuyers : 0;
+
+    const now = new Date();
+    const churnWarningCount = Array.from(userMap.entries())
+      .filter(([_, data]) => {
+        const daysSinceLastOrder = Math.floor((now.getTime() - data.lastDate.getTime()) / (1000 * 60 * 60 * 24));
+        return daysSinceLastOrder > 90;
+      }).length;
+
+    const topBuyers = Array.from(userMap.entries())
+      .sort((a, b) => b[1].spent - a[1].spent)
+      .slice(0, 5)
+      .map(([userId, data]) => ({
+        userId,
+        nickname: `用户${userId}`,
+        totalSpent: round(data.spent),
+        orderCount: data.count,
+        lastOrderDate: data.lastDate.toISOString().split('T')[0],
+      }));
+
+    return {
+      totalBuyers,
+      repurchaseRate: round(repurchaseRate * 100) / 100,
+      avgLTV: round(avgLTV),
+      churnWarningCount,
+      topBuyers,
     };
   },
 };
