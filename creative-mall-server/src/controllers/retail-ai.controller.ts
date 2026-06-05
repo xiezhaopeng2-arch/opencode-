@@ -40,16 +40,18 @@ export async function getRetailDiagnosis(ctx: Context) {
     const forceReload = ctx.query.forceReload === 'true';
     const result = await diagnose(start!, end!, forceReload);
 
-    // 后处理：AI 可能返回"捆绑清仓"，如果对应产品退货率 >= 25% 则强制纠偏
-    const df = result.diagnosis.decisionFramework;
-    if (df?.slowMovingGovernance?.suggestedAction === '捆绑清仓') {
-      const slowProd = result.matrix.summary?.slowMovingProducts?.find(
-        p => p.name === df.slowMovingGovernance.targetProduct,
-      );
-      if (slowProd && (slowProd.refundRate ?? 0) >= 25) {
-        df.slowMovingGovernance.suggestedAction = '暂停采购';
-        df.slowMovingGovernance.detail += ' [系统纠偏：退货率超25%，禁止捆绑清仓]';
-      }
+    // 后处理：新 Prompt 自带禁词表，已禁止退货率≥25%时推荐"打折卖掉"/"打包卖"
+    // 此处保留兜底检查：如果 AI 仍然给出了"打折"建议且对应品退货率高，追加警告
+    const slowProds = result.matrix.summary?.slowMovingProducts || [];
+    const highRefundNames = new Set(slowProds.filter(p => (p.refundRate ?? 0) >= 25).map(p => p.name));
+    if (highRefundNames.size > 0 && result.diagnosis.suggestions) {
+      result.diagnosis.suggestions = result.diagnosis.suggestions.map(s => {
+        const mentionsHighRefund = [...highRefundNames].some(n => s.text.includes(n));
+        if (mentionsHighRefund && (s.text.includes('打折') || s.text.includes('打包卖'))) {
+          return { ...s, text: s.text + ' ⚠️ 系统提示：该品退货率偏高，建议先检查质量再决定' };
+        }
+        return s;
+      });
     }
 
     // 扁平化返回：把 diagnosis 字段展开到顶层（兼容旧版 API 格式）

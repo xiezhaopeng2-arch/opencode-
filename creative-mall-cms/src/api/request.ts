@@ -46,6 +46,10 @@ service.interceptors.response.use(
     
     // 根据后端返回的 code 判断请求是否成功
     // 兼容 code 为 0 或 200 的情况
+    // rawResponse: 为 true 时跳过 JSON 包装检查，直接返回原始响应数据
+    if ((response.config as any).rawResponse) {
+      return data
+    }
     if (data.code === 0 || data.code === 200) {
       return data.data
     } else {

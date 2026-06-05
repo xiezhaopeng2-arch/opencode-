@@ -11,7 +11,7 @@ export const RETAIL_CONFIG = {
 
   deepseek: {
     endpoint: 'https://api.deepseek.com/v1/chat/completions',
-    model: 'deepseek-flash',
+    model: 'deepseek-chat',  // chat 支持 json_object, flash 不支持
     timeoutMs: 12000,
     maxRetries: 5,
     retryDelays: [1000, 2000, 4000, 8000, 16000],

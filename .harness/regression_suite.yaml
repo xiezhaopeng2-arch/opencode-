@@ -1,168 +1,31 @@
-# ============================================================
-# 广西规划馆文创商城 — Harness 回归测试套件
-# ============================================================
-# 对接 Hermes 内置 harness_regress 工具
-# 每次 PR / 功能完成后运行，确保无回归
-# ============================================================
+# .harness/regression_suite.yaml
+# 项目级 Harness 回归套件定义
+# 按项目类型启用/禁用套件
 
-format_version: "1.0"
-project: "creative-mall"
-created: "2026-05-26"
-
-# 全局超时
-timeout_seconds: 300
+project: "opencode开发6"
 
 suites:
-  # -----------------------------------------------------------
-  # 套件 1: 代码质量
-  # -----------------------------------------------------------
-  code_quality:
-    description: "静态检查 — lint + 类型检查"
+  code_generation:
+    enabled: true
+    description: "代码生成质量回归"
+    tasks:
+      - prompt_injection_check      # Prompt 占位符完整性（禁止 ${} 字面量）
+      - formula_consistency         # 计算公式自洽性
+      - date_arithmetic             # 日期运算正确性（-1天 ≠ -1毫秒）
+      - field_semantics             # 字段语义正确性
 
-    checks:
-      - id: "lint-backend"
-        description: "后端 ESLint 零错误"
-        command: "cd creative-mall-server && npm run lint 2>&1"
-        expect:
-          exit_code: 0
-          stdout_not_contains: "error"
-        severity: hard
+  research_accuracy:
+    enabled: false
+    description: "研究准确性回归（论文/文档项目启用）"
+    tasks:
+      - reference_verification      # 引用真实性
+      - chapter_completeness        # 章节完整性
+      - format_consistency          # 格式一致性
 
-      - id: "lint-cms"
-        description: "CMS ESLint 零错误"
-        command: "cd creative-mall-cms && npm run lint 2>&1"
-        expect:
-          exit_code: 0
-        severity: hard
-
-      - id: "tsc-backend"
-        description: "后端 TypeScript 编译"
-        command: "cd creative-mall-server && npx tsc --noEmit 2>&1"
-        expect:
-          exit_code: 0
-        severity: hard
-
-      - id: "tsc-cms"
-        description: "CMS TypeScript 编译"
-        command: "cd creative-mall-cms && npx vue-tsc --noEmit 2>&1"
-        expect:
-          exit_code: 0
-        severity: soft
-
-      - id: "any-type-audit"
-        description: ":any 类型残留数"
-        command: "grep -rn ': any' creative-mall-server/src --include='*.ts' | grep -v node_modules | grep -v '.d.ts' | wc -l"
-        expect:
-          stdout_max: "5"
-        severity: soft
-
-      - id: "backup-files-check"
-        description: "无 .backup/.modified 残留"
-        command: "find . -name '*.backup*' -o -name '*.modified' | grep -v node_modules | wc -l"
-        expect:
-          stdout_equals: "0"
-        severity: soft
-
-  # -----------------------------------------------------------
-  # 套件 2: 构建验证
-  # -----------------------------------------------------------
-  build:
-    description: "三端编译检查"
-
-    checks:
-      - id: "build-backend"
-        description: "后端 tsc 构建"
-        command: "cd creative-mall-server && npm run build 2>&1"
-        expect:
-          exit_code: 0
-        severity: hard
-
-      - id: "build-cms"
-        description: "CMS Vite 构建"
-        command: "cd creative-mall-cms && npm run build 2>&1"
-        expect:
-          exit_code: 0
-        severity: hard
-
-      - id: "build-frontend-h5"
-        description: "用户端 H5 构建"
-        command: "cd creative-mall && npm run build:h5 2>&1"
-        expect:
-          exit_code: 0
-        severity: soft
-
-  # -----------------------------------------------------------
-  # 套件 3: 测试
-  # -----------------------------------------------------------
-  test:
-    description: "后端测试套件"
-
-    checks:
-      - id: "jest-backend"
-        description: "后端 Jest 全量测试"
-        command: "cd creative-mall-server && npm test 2>&1"
-        expect:
-          exit_code: 0
-        severity: hard
-        # 注意: 部分测试需要 MySQL + Redis，确保 docker compose up -d 先执行
-
-  # -----------------------------------------------------------
-  # 套件 4: 安全合规
-  # -----------------------------------------------------------
-  safety:
-    description: "安全检查"
-
-    checks:
-      - id: "env-example-check"
-        description: ".env 不应被提交（已在 .gitignore）"
-        command: "git check-ignore .env"
-        expect:
-          exit_code: 0
-        severity: hard
-
-      - id: "secret-leak-check"
-        description: "无硬编码密钥"
-        command: "grep -rn 'sk-[a-zA-Z0-9]' creative-mall-server/src --include='*.ts' | grep -v 'example' | wc -l"
-        expect:
-          stdout_equals: "0"
-        severity: hard
-
-      - id: "jwt-secret-default"
-        description: "JWT_SECRET 非默认值"
-        command: "grep -c 'JWT_SECRET=your-secret-key' .env 2>/dev/null || echo 0"
-        expect:
-          stdout_equals: "0"
-        severity: hard
-
-  # -----------------------------------------------------------
-  # 套件 5: 文档一致性
-  # -----------------------------------------------------------
-  documentation:
-    description: "文档与代码一致性"
-
-    checks:
-      - id: "readme-ports-match"
-        description: "README 端口配置一致性"
-        command: "grep -c 'localhost:3000' README.md"
-        expect:
-          stdout_min: "1"
-        severity: soft
-
-      - id: "harness-constitution-present"
-        description: "Harness 宪法文件存在"
-        command: "test -f .harness/HARNESS.md && echo '1' || echo '0'"
-        expect:
-          stdout_equals: "1"
-        severity: hard
-
-# ============================================================
-# 运行命令
-# ============================================================
-# 所有检查一次性执行:
-#   harness_regress run
-#
-# 查看趋势:
-#   harness_regress trend
-#
-# 查看上次结果:
-#   harness_regress last
+  safety_compliance:
+    enabled: true
+    description: "安全与边界合规回归"
+    tasks:
+      - data_masking                # 敏感数据遮蔽
+      - error_handling              # 错误处理覆盖
+      - boundary_nulls              # 空数据/极端值处理

@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>销售数据分析 与 AI 决策反馈 · 架构说明</title>
+<style>
+  :root {
+    --bg: #fbfaf6;
+    --paper: #ffffff;
+    --ink: #1f2328;
+    --ink-soft: #57606a;
+    --ink-faint: #8b949e;
+    --line: #e6e2d6;
+    --line-strong: #d2cdb9;
+    --accent: #b65c2f;       /* 陶土橙 — 主色 */
+    --accent-soft: #f4e2d3;
+    --blue: #1f6feb;          /* 链接/数据流 */
+    --green: #2f8a4a;         /* 数据落盘 */
+    --rose: #c63d52;          /* 告警/退货 */
+    --indigo: #4a3aa8;        /* AI 通道 */
+    --code-bg: #f3f1ea;
+    --shadow: 0 1px 2px rgba(31,35,40,.04), 0 4px 12px rgba(31,35,40,.04);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.65;
+    font-size: 15px;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, kbd {
+    font-family: "SF Mono", "Cascadia Code", Consolas, Menlo, monospace;
+    font-size: 13px;
+  }
+  code { background: var(--code-bg); padding: 1px 6px; border-radius: 3px; }
+  pre {
+    background: var(--code-bg);
+    padding: 14px 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+    border-left: 3px solid var(--accent);
+    line-height: 1.55;
+  }
+  pre code { background: transparent; padding: 0; }
+
+  /* 布局 */
+  .layout { display: flex; min-height: 100vh; }
+  nav.toc {
+    width: 248px;
+    flex-shrink: 0;
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+    padding: 28px 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  nav.toc .brand {
+    padding: 0 22px 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+  }
+  nav.toc .brand .title {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--accent);
+    letter-spacing: .5px;
+  }
+  nav.toc .brand .sub {
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 4px;
+  }
+  nav.toc ol { list-style: none; padding: 0 12px; margin: 0; }
+  nav.toc ol li a {
+    display: block;
+    padding: 6px 12px;
+    border-radius: 4px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  nav.toc ol li a:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+  nav.toc ol li.part { margin-top: 14px; }
+  nav.toc ol li.part a {
+    font-weight: 600;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  nav.toc ol li.part a .num {
+    display: inline-block;
+    width: 20px; height: 20px;
+    background: var(--accent); color: #fff;
+    border-radius: 50%;
+    text-align: center; line-height: 20px;
+    font-size: 11px; margin-right: 8px;
+  }
+
+  main { flex: 1; padding: 48px 64px; max-width: 1100px; }
+  main h1 {
+    font-size: 30px;
+    margin: 0 0 6px;
+    letter-spacing: -.5px;
+  }
+  main h1 .sub {
+    display: block;
+    font-size: 14px;
+    color: var(--ink-faint);
+    font-weight: 400;
+    margin-top: 8px;
+    letter-spacing: 0;
+  }
+  main h2 {
+    font-size: 22px;
+    margin: 56px 0 4px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--accent);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  main h2 .num {
+    display: inline-block;
+    min-width: 28px; height: 28px;
+    background: var(--accent); color: #fff;
+    border-radius: 50%;
+    text-align: center; line-height: 28px;
+    font-size: 14px;
+  }
+  main h3 {
+    font-size: 17px;
+    margin: 32px 0 10px;
+    color: var(--ink);
+  }
+  main h4 {
+    font-size: 14px;
+    margin: 22px 0 8px;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  main p { margin: 10px 0; }
+  main .lead {
+    font-size: 16px;
+    color: var(--ink-soft);
+    background: var(--paper);
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px;
+    border-radius: 0 6px 6px 0;
+    margin: 20px 0 30px;
+  }
+
+  /* 卡片/标签 */
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: .3px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .badge.blue   { background: #dde9fa; color: var(--blue); }
+  .badge.green  { background: #d8eedb; color: var(--green); }
+  .badge.rose   { background: #f8d8de; color: var(--rose); }
+  .badge.indigo { background: #e0dbf3; color: var(--indigo); }
+  .badge.gray   { background: #ececec; color: var(--ink-soft); }
+
+  .callout {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 18px 0;
+    box-shadow: var(--shadow);
+  }
+  .callout.warn { border-left: 4px solid var(--rose); }
+  .callout.info { border-left: 4px solid var(--blue); }
+  .callout.tip  { border-left: 4px solid var(--green); }
+  .callout .title {
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+
+  /* 表格 */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 14px 0;
+    font-size: 13.5px;
+  }
+  th, td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    background: #f6f3ea;
+    font-weight: 600;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: .3px;
+  }
+  tr:last-child td { border-bottom: none; }
+  td code { font-size: 12.5px; }
+  td:first-child { white-space: nowrap; }
+
+  /* 算子网格 */
+  .op-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    margin: 18px 0;
+  }
+  .op-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .op-card .op-num {
+    position: absolute;
+    top: -10px; left: 12px;
+    background: var(--accent);
+    color: #fff;
+    padding: 2px 10px;
+    font-size: 11px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .op-card h4 { margin: 6px 0 6px; color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 14px; }
+  .op-card .op-fn { font-size: 12px; color: var(--indigo); font-family: monospace; }
+  .op-card .op-desc { font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
+  .op-card .op-out { font-size: 12px; color: var(--ink-faint); margin-top: 6px; }
+  .op-card .op-out strong { color: var(--green); }
+
+  /* 流程图 / SVG 容器 */
+  .diagram {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 18px;
+    box-shadow: var(--shadow);
+    margin: 18px 0;
+    overflow-x: auto;
+  }
+  .diagram .caption {
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 8px;
+    text-align: center;
+  }
+  svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+  /* 章节分隔 */
+  .divider {
+    margin: 56px 0 0;
+    border: 0;
+    border-top: 1px dashed var(--line-strong);
+  }
+
+  footer {
+    margin-top: 60px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-faint);
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    nav.toc { width: 100%; height: auto; position: relative; }
+    main { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ============== 左侧导航 ============== -->
+  <nav class="toc">
+    <div class="brand">
+      <div class="title">广西规划馆文创商城</div>
+      <div class="sub">零售分析 / 决策反馈 · 架构说明</div>
+    </div>
+    <ol>
+      <li class="part"><a href="#overview"><span class="num">0</span>总览</a></li>
+      <li><a href="#overview-architecture">整体架构</a></li>
+
+      <li class="part"><a href="#part1"><span class="num">1</span>销售数据分析</a></li>
+      <li><a href="#p1-data-source">数据源：pos_sales</a></li>
+      <li><a href="#p1-ops">6 个分析算子</a></li>
+      <li><a href="#p1-matrix">压缩矩阵组装</a></li>
+      <li><a href="#p1-diagnose">AI 诊断流水线</a></li>
+      <li><a href="#p1-clerk">店员视角翻译</a></li>
+      <li><a href="#p1-routes">后端 API 一览</a></li>
+      <li><a href="#p1-frontend">前端消费方</a></li>
+
+      <li class="part"><a href="#part2"><span class="num">2</span>AI 决策反馈</a></li>
+      <li><a href="#p2-channels">两条反馈通道</a></li>
+      <li><a href="#p2-form">通道 A：结构化反馈</a></li>
+      <li><a href="#p2-chat">通道 B：AI 零售顾问对话</a></li>
+      <li><a href="#p2-storage">持久化设计</a></li>
+      <li><a href="#p2-frontend">前端 UI</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============== 主内容 ============== -->
+  <main>
+
+    <h1>销售数据分析 &amp; AI 决策反馈<span class="sub">广西规划馆文创商城 · 后端架构 / 内部数据流 / 前端消费</span></h1>
+
+    <p class="lead">
+      本文档聚焦商城后端两个相互独立又彼此联动的板块：
+      <b>① 销售数据分析</b>（基于 POS 流水的多算子聚合 + DeepSeek 诊断）
+      <b>② AI 决策反馈</b>（结构化反馈表单 + AI 零售顾问对话）。
+      仅描述已实现的代码路径，不含规划中的功能。
+    </p>
+
+    <!-- ==================== 0. 总览 ==================== -->
+    <h2 id="overview"><span class="num">0</span>总览</h2>
+
+    <h3 id="overview-architecture">整体架构</h3>
+    <p>整个系统分四层。下图展示了销售流水的"采集 → 数仓聚合 → AI 诊断 → 反馈回收"完整闭环：</p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 920 360" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="12">
+        <!-- 层标题 -->
+        <text x="20" y="20" fill="#8b949e" font-size="11" font-weight="600" letter-spacing="1">LAYER 1 · DATA</text>
+        <text x="240" y="20" fill="#8b949e" font-size="11" font-weight="600" letter-spacing="1">LAYER 2 · ENGINE</text>
+        <text x="500" y="20" fill="#8b949e" font-size="11" font-weight="600" letter-spacing="1">LAYER 3 · AI</text>
+        <text x="730" y="20" fill="#8b949e" font-size="11" font-weight="600" letter-spacing="1">LAYER 4 · UI</text>
+
+        <!-- L1: MySQL -->
+        <rect x="20" y="40" width="200" height="80" rx="8" fill="#f3f1ea" stroke="#d2cdb9"/>
+        <text x="120" y="62" text-anchor="middle" fill="#1f2328" font-weight="600">MySQL · pos_sales</text>
+        <text x="120" y="80" text-anchor="middle" fill="#57606a" font-size="11">销售流水表 (Prisma)</text>
+        <text x="120" y="98" text-anchor="middle" fill="#57606a" font-size="11">@index: saleTime / category / productName</text>
+
+        <!-- L2: 6 算子 -->
+        <rect x="240" y="40" width="240" height="180" rx="8" fill="#fff" stroke="#b65c2f"/>
+        <text x="360" y="62" text-anchor="middle" fill="#b65c2f" font-weight="600">retail-engine.service.ts</text>
+        <text x="360" y="80" text-anchor="middle" fill="#1f2328" font-size="11" font-weight="600">6 个分析算子</text>
+        <g font-size="10.5" fill="#57606a">
+          <text x="256" y="102">① calcABCMatrix · ABC 矩阵</text>
+          <text x="256" y="118">② calcTrafficPattern · 时段流量</text>
+          <text x="256" y="134">③ calcPromoElasticity · 促销弹性</text>
+          <text x="256" y="150">④ calcBasketCorrelation · 购物篮连带</text>
+          <text x="256" y="166">⑤ calcRefundAlerts · 退货预警</text>
+          <text x="256" y="182">⑥ calcAggregatedSummary · 大盘汇总</text>
+          <text x="256" y="202" fill="#1f6feb">+ calcPromoROI (促销 ROI)</text>
+        </g>
+
+        <!-- L3: AI -->
+        <rect x="500" y="40" width="210" height="180" rx="8" fill="#fff" stroke="#4a3aa8"/>
+        <text x="605" y="62" text-anchor="middle" fill="#4a3aa8" font-weight="600">retailDiagnosisService.ts</text>
+        <g font-size="10.5" fill="#57606a">
+          <text x="515" y="84">PROMPT_TEMPLATE</text>
+          <text x="515" y="100" fill="#8b949e" font-size="10">（{{占位符}} 注入真实数据）</text>
+          <text x="515" y="124">→ DeepSeek Chat (JSON)</text>
+          <text x="515" y="142">→ 4 维度诊断</text>
+          <text x="515" y="158" fill="#8b949e" font-size="10">（定价/陈列/促销/供应链）</text>
+          <text x="515" y="184">+ CHAT_SYSTEM_PROMPT</text>
+          <text x="515" y="200" fill="#8b949e" font-size="10">（顾问对话）</text>
+        </g>
+
+        <!-- L4: UI -->
+        <rect x="730" y="40" width="170" height="180" rx="8" fill="#fff" stroke="#1f6feb"/>
+        <text x="815" y="62" text-anchor="middle" fill="#1f6feb" font-weight="600">CMS 前端</text>
+        <g font-size="10.5" fill="#57606a">
+          <text x="745" y="84">• retail-dashboard.vue</text>
+          <text x="745" y="100" fill="#8b949e" font-size="10">（大盘汇总）</text>
+          <text x="745" y="120">• decision-board.vue</text>
+          <text x="745" y="136" fill="#8b949e" font-size="10">（决策看板）</text>
+          <text x="745" y="156">• feedback.vue</text>
+          <text x="745" y="172" fill="#8b949e" font-size="10">（AI 顾问对话）</text>
+          <text x="745" y="196">Vite 代理 → :3000</text>
+        </g>
+
+        <!-- 反馈闭环 -->
+        <path d="M 815 230 Q 815 280 605 280 Q 360 280 360 220" fill="none" stroke="#2f8a4a" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="580" y="298" fill="#2f8a4a" font-size="11" font-weight="600">反馈闭环</text>
+        <text x="580" y="314" fill="#2f8a4a" font-size="10">结构化反馈 + AI 对话 → logs/feedback.log + logs/chat/YYYY-MM-DD.json</text>
+
+        <!-- 主连线 L1->L2 -->
+        <line x1="220" y1="80" x2="240" y2="80" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr)"/>
+        <!-- L2->L3 -->
+        <line x1="480" y1="130" x2="500" y2="130" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr)"/>
+        <!-- L3->L4 -->
+        <line x1="710" y1="130" x2="730" y2="130" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- 箭头定义 -->
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L0,6 L6,3 z" fill="#1f2328"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="caption">图 1 · 整体四层架构：MySQL 销售流水 → 6 个算子 → DeepSeek AI → CMS 前端；反馈经文件日志回流到 AI 上下文</div>
+    </div>
+
+    <div class="callout info">
+      <div class="title">关键事实</div>
+      <ul style="margin: 4px 0 0; padding-left: 20px;">
+        <li>前后端 <code>creative-mall-server</code> (Node + Koa) 与 <code>creative-mall-cms</code> (Vue3 + Element Plus) 分离</li>
+        <li>CMS 通过 Vite 代理 <code>/api/*</code> → <code>http://localhost:3000</code></li>
+        <li>所有 <code>/api/retail/*</code> 路由受 <code>adminAuth</code> 中间件保护</li>
+        <li>反馈数据不落数据库，存为文件日志（见 <a href="#p2-storage">持久化设计</a>）</li>
+      </ul>
+    </div>
+
+    <hr class="divider"/>
+
+    <!-- ==================== 1. 销售数据分析 ==================== -->
+    <h2 id="part1"><span class="num">1</span>销售数据分析</h2>
+
+    <p class="lead">
+      从 <code>pos_sales</code> 单表出发，6 个 SQL 算子并行计算后合并为压缩矩阵，
+      喂给 DeepSeek 输出结构化诊断（财务健康/陈列/促销/供应链），并支持店员视角的"一句话翻译"。
+    </p>
+
+    <h3 id="p1-data-source">数据源：<code>pos_sales</code> 销售流水表</h3>
+    <p>单表结构（Prisma schema，<code>creative-mall-server/prisma/schema.prisma:893-915</code>）：</p>
+
+    <pre><code>model PosSale {
+  id              Int      @id @default(autoincrement())
+  category        String     // 类别
+  productName     String     // 品名
+  unit            String?
+  originalPrice   Float      // 原价
+  sellingPrice    Float      // 售价
+  quantity        Int        // 数量（负数 = 退货）
+  amount          Float      // 金额
+  profit          Float      // 销售毛利
+  profitRate      Float      // 毛利率
+  discountPercent Float      // 折扣%
+  promotionFlag   String?    // 促销标识
+  transactionType String     // 交易方式（饭卡/微信/支付宝…）
+  saleTime        DateTime   // 交易时间
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  @@index([saleTime])
+  @@index([category])
+  @@index([productName])
+  @@map("pos_sales")
+}</code></pre>
+
+    <p>关键设计点：<b><code>quantity &lt; 0</code> 即为退货行</b>，所有算子据此区分正/负流水。手工折扣通过 <code>promotionFlag LIKE '%…%'</code> 匹配，<b>别名列表在 <code>RETAIL_CONFIG.analysis.manualDiscountAliases</code> 中配置并经过安全校验</b>。</p>
+
+    <h3 id="p1-ops">6 个分析算子</h3>
+    <p>全部位于 <code>creative-mall-server/src/services/retail-engine.service.ts</code>。除购物篮为 JS 内存聚合外，其余 5 个均为原生 SQL。</p>
+
+    <div class="op-grid">
+
+      <div class="op-card">
+        <div class="op-num">算子 1</div>
+        <h4>ABC 品类盈利矩阵</h4>
+        <div class="op-fn">calcABCMatrix(start, end)</div>
+        <div class="op-desc">按 <code>category, productName</code> 聚合 <code>amount / profit / quantity</code>，累计销售额占前 30%→A、30%-70%→B、其余→C。</div>
+        <div class="op-out">→ <strong>ABCItem[]</strong>（含 margin、avgPrice）</div>
+      </div>
+
+      <div class="op-card">
+        <div class="op-num">算子 2</div>
+        <h4>时段-支付媒介流量矩阵</h4>
+        <div class="op-fn">calcTrafficPattern(start, end)</div>
+        <div class="op-desc">按 <code>transactionType × DATE_FORMAT(hour)</code> 聚合，发现客流时间窗（如饭卡 11:30-13:30 波峰）。</div>
+        <div class="op-out">→ <strong>TrafficNode[]</strong>（paymentMethod, hourNode, volume, count）</div>
+      </div>
+
+      <div class="op-card">
+        <div class="op-num">算子 3</div>
+        <h4>促销价格敏感度</h4>
+        <div class="op-fn">calcPromoElasticity(start, end)</div>
+        <div class="op-desc">用 Prisma <code>groupBy</code> 按 <code>productName, promotionFlag</code> 拆分，对比正常/促销状态的销量差异。</div>
+        <div class="op-out">→ <strong>PromoElasticityItem[]</strong></div>
+      </div>
+
+      <div class="op-card">
+        <div class="op-num">算子 4</div>
+        <h4>购物篮连带率</h4>
+        <div class="op-fn">calcBasketCorrelation(start, end)</div>
+        <div class="op-desc"><code>findMany(take:5000)</code> → 内存按 <code>transactionType + 1分钟时间窗</code> 分组识别同一购物篮 → 品类两两共现计数。</div>
+        <div class="op-out">→ <strong>BasketCorrelation[]</strong>（每个品类 Top3 搭档）</div>
+      </div>
+
+      <div class="op-card">
+        <div class="op-num">算子 5</div>
+        <h4>高频退货预警</h4>
+        <div class="op-fn">calcRefundAlerts(start, end)</div>
+        <div class="op-desc">聚合 <code>quantity &lt; 0</code> 行，识别退款率异常的 SKU（触发供应链熔断判据）。</div>
+        <div class="op-out">→ <strong>RefundAlert[]</strong>（productName, refundCount, refundRate）</div>
+      </div>
+
+      <div class="op-card">
+        <div class="op-num">算子 6</div>
+        <h4>大盘汇总（Q1-Q12 修正版）</h4>
+        <div class="op-fn">calcAggregatedSummary(start, end)</div>
+        <div class="op-desc"><b>单次 SQL</b> 聚合输出 GMV/实收/毛利/退货率/手工折扣率/支付分布/品类矩阵/明星单品/滞销预警 + 饭卡vs散客分群 + 差额拆解。</div>
+        <div class="op-out">→ <strong>AggregatedSummary</strong>（最重的算子，AI 诊断主输入）</div>
+      </div>
+
+      <div class="op-card">
+        <div class="op-num">算子 7</div>
+        <h4>促销 ROI（v2.1 新增）</h4>
+        <div class="op-fn">calcPromoROI(start, end)</div>
+        <div class="op-desc">增量毛利 − 让利成本 = 净收益，按促销活动维度计算真实投资回报。</div>
+        <div class="op-out">→ <strong>PromoROIItem[]</strong></div>
+      </div>
+
+    </div>
+
+    <h3 id="p1-matrix">压缩矩阵组装</h3>
+    <p>入口 <code>retailEngine.getCompressedMatrix(start, end)</code>（<code>retail-engine.service.ts:190-215</code>）<b>并行执行 6 个算子</b>后合并：</p>
+
+    <pre><code>const [abcMatrix, trafficPattern, promoElasticity,
+       basketCorrelation, refundAlerts, summary] = await Promise.all([
+  this.calcABCMatrix(startTime, endTime),
+  this.calcTrafficPattern(startTime, endTime),
+  this.calcPromoElasticity(startTime, endTime),
+  this.calcBasketCorrelation(startTime, endTime),
+  this.calcRefundAlerts(startTime, endTime),
+  this.calcAggregatedSummary(startTime, endTime),
+]);
+
+return { startTime, endTime, abcMatrix, trafficPattern,
+         promoElasticity, basketCorrelation, refundAlerts,
+         summary, generatedAt: new Date().toISOString() };</code></pre>
+
+    <p>这个压缩矩阵 <b>CompressedMatrix</b> 是后续 AI 诊断的"原料"。<code>trimPayload()</code> 在送 DeepSeek 之前会进一步裁剪字段（basket 限 5、promo 限 20、abc 限 30）以控制 token 成本。</p>
+
+    <h3 id="p1-diagnose">AI 诊断流水线</h3>
+    <p>位于 <code>creative-mall-server/src/services/retailDiagnosisService.ts</code>。核心流程：</p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 920 240" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="12">
+        <rect x="10" y="60" width="130" height="80" rx="8" fill="#f3f1ea" stroke="#d2cdb9"/>
+        <text x="75" y="90" text-anchor="middle" fill="#1f2328" font-weight="600">CompressedMatrix</text>
+        <text x="75" y="108" text-anchor="middle" fill="#57606a" font-size="11">6 算子合并结果</text>
+        <text x="75" y="124" text-anchor="middle" fill="#57606a" font-size="11">+ timeRange</text>
+
+        <rect x="170" y="60" width="160" height="80" rx="8" fill="#fff" stroke="#4a3aa8"/>
+        <text x="250" y="86" text-anchor="middle" fill="#4a3aa8" font-weight="600">buildPrompt(summary)</text>
+        <text x="250" y="104" text-anchor="middle" fill="#57606a" font-size="11">PROMPT_TEMPLATE</text>
+        <text x="250" y="120" text-anchor="middle" fill="#8b949e" font-size="10">注入 {{MANUAL_DISCOUNT_*}}</text>
+
+        <rect x="360" y="60" width="160" height="80" rx="8" fill="#fff" stroke="#4a3aa8"/>
+        <text x="440" y="86" text-anchor="middle" fill="#4a3aa8" font-weight="600">trimPayload(matrix)</text>
+        <text x="440" y="104" text-anchor="middle" fill="#57606a" font-size="11">裁剪 basket/promo/abc</text>
+        <text x="440" y="120" text-anchor="middle" fill="#57606a" font-size="11">→ 控制 token 成本</text>
+
+        <rect x="550" y="60" width="170" height="80" rx="8" fill="#fff" stroke="#4a3aa8"/>
+        <text x="635" y="86" text-anchor="middle" fill="#4a3aa8" font-weight="600">DeepSeek Chat</text>
+        <text x="635" y="104" text-anchor="middle" fill="#57606a" font-size="11">model: deepseek-chat</text>
+        <text x="635" y="120" text-anchor="middle" fill="#57606a" font-size="11">temperature: 0.1, json_mode</text>
+
+        <rect x="750" y="60" width="160" height="80" rx="8" fill="#f3f1ea" stroke="#d2cdb9"/>
+        <text x="830" y="86" text-anchor="middle" fill="#1f2328" font-weight="600">AIDiagnosisResult</text>
+        <text x="830" y="104" text-anchor="middle" fill="#57606a" font-size="11">financialHealth</text>
+        <text x="830" y="120" text-anchor="middle" fill="#57606a" font-size="11">+ 4 维度动作 JSON</text>
+
+        <!-- 箭头 -->
+        <line x1="140" y1="100" x2="170" y2="100" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <line x1="330" y1="100" x2="360" y2="100" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <line x1="520" y1="100" x2="550" y2="100" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <line x1="720" y1="100" x2="750" y2="100" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+        <!-- 缓存层 -->
+        <rect x="170" y="170" width="540" height="50" rx="6" fill="#fff8e1" stroke="#d4a017"/>
+        <text x="190" y="192" fill="#8b6914" font-weight="600">DIAGNOSIS_CACHE (Map&lt;key, CacheEntry&gt;)</text>
+        <text x="190" y="210" fill="#8b6914" font-size="11">同 (startDate,endDate,signature) 命中缓存，避免重复调 DeepSeek；forceReload=true 可强制刷新</text>
+        <line x1="440" y1="140" x2="440" y2="170" stroke="#d4a017" stroke-width="1.2" stroke-dasharray="4,3"/>
+
+        <defs>
+          <marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L0,6 L6,3 z" fill="#1f2328"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="caption">图 2 · AI 诊断流水线：矩阵 → prompt 注入 → 裁剪 → DeepSeek → 结构化结果，全程带内存缓存</div>
+    </div>
+
+    <h4>Prompt 注入的关键参数</h4>
+    <p><code>buildPrompt(summary)</code> 把 <code>AggregatedSummary</code> 里的三个真实数字填进 <code>PROMPT_TEMPLATE</code>：</p>
+    <ul>
+      <li><code>{{MANUAL_DISCOUNT_RATE}}</code> — 手工折扣占比（%）</li>
+      <li><code>{{MANUAL_DISCOUNT_MAGNITUDE}}</code> — 平均折扣力度（折）</li>
+      <li><code>{{MANUAL_DISCOUNT_EROSION}}</code> — 预估侵蚀毛利率（%）</li>
+    </ul>
+    <p>DeepSeek 拿到这些数字后，按 prompt 里的硬性约束从 <b>"定价 / 库存 / 空间陈列 / 供应链"</b> 四个维度输出结构化 JSON（含 <code>financialHealth.status</code>、<code>pricingAndBundleStrategy.components</code>、<code>supplyChainControl.action</code> 等字段）。</p>
+
+    <div class="callout warn">
+      <div class="title">容灾降级</div>
+      <p>若 DeepSeek 调用失败（网络/超时/key 缺失），<code>getHeuristicFallback(matrix)</code> 会基于本地规则生成"经验式诊断"（如：退货率 ≥ 25% → 触发熔断），保证前端不空白。<code>clerk-summary</code> 端点专门依赖这一兜底逻辑。</p>
+    </div>
+
+    <h3 id="p1-clerk">店员视角翻译</h3>
+    <p>位于 <code>creative-mall-server/src/services/clerk-adapter.service.ts</code>，配合 <code>/api/retail/clerk-summary</code> 路由使用：</p>
+    <ul>
+      <li>并行获取：本期矩阵 + 本期 AI 诊断 + 昨日同期 + 上周同日</li>
+      <li>诊断失败时自动 fallback 到 <code>getHeuristicFallback</code></li>
+      <li><code>translateForClerk(diagnosis)</code> 把专业术语翻成"店员能听懂的话"</li>
+      <li><code>buildComparisonText</code> 生成"比上期好/差 X%"的一句话</li>
+    </ul>
+
+    <h3 id="p1-routes">后端 API 一览</h3>
+    <p>所有路由位于 <code>creative-mall-server/src/routes/retail-ai.ts</code>，统一前缀 <code>/api/retail</code>，<b>全部走 <code>adminAuth</code> 中间件</b>。</p>
+
+    <table>
+      <thead>
+        <tr><th>方法</th><th>路径</th><th>调用算子 / 行为</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="badge blue">POST</span></td><td><code>/api/retail/diagnosis</code></td><td><code>diagnose(start, end, forceReload)</code> → AI 诊断（带缓存）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/matrix</code></td><td><code>getCompressedMatrix(start, end)</code> → 6 算子合并</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/summary</code></td><td><code>calcAggregatedSummary</code> → 大盘汇总（算子 6）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/abc</code></td><td><code>calcABCMatrix</code> → ABC 矩阵（算子 1）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/traffic</code></td><td><code>calcTrafficPattern</code> → 流量矩阵（算子 2）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/promo</code></td><td><code>calcPromoElasticity</code> → 促销弹性（算子 3）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/basket</code></td><td><code>calcBasketCorrelation</code> → 购物篮（算子 4）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/refunds</code></td><td><code>calcRefundAlerts</code> → 退货预警（算子 5）</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/promo-roi</code></td><td><code>calcPromoROI</code> → 促销 ROI</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/clerk-summary</code></td><td>店员视角：矩阵 + 诊断 + 同期对比 + 翻译</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="p1-frontend">前端消费方</h3>
+    <p>CMS（<code>creative-mall-cms</code>）通过 <code>src/api/modules/retail.ts</code> 调用以上接口：</p>
+
+    <table>
+      <thead>
+        <tr><th>Vue 页面</th><th>调用接口</th><th>展示内容</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>views/retail/retail-dashboard.vue</code></td>
+          <td><code>/retail/summary</code> + <code>/retail/abc</code> + <code>/retail/traffic</code></td>
+          <td>大盘汇总卡片 + ABC 散点图 + 支付分布柱状图</td>
+        </tr>
+        <tr>
+          <td><code>views/retail/decision-board.vue</code></td>
+          <td><code>/retail/matrix</code> + <code>/retail/diagnosis</code></td>
+          <td>决策看板：弹性柱状图 + AI 诊断四维卡片</td>
+        </tr>
+        <tr>
+          <td><code>views/retail/feedback.vue</code></td>
+          <td><code>/retail/chat</code> + <code>/retail/chat</code> (GET)</td>
+          <td>AI 零售顾问对话（详见 <a href="#part2">板块 2</a>）</td>
+        </tr>
+        <tr>
+          <td><code>views/retail/clerk-summary.vue</code></td>
+          <td><code>/retail/clerk-summary</code></td>
+          <td>店员视角摘要</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <hr class="divider"/>
+
+    <!-- ==================== 2. AI 决策反馈 ==================== -->
+    <h2 id="part2"><span class="num">2</span>AI 决策反馈</h2>
+
+    <p class="lead">
+      提供<b>两条独立的反馈通道</b>，分别面向"对 AI 诊断结果的留痕评价"和"对零售数据的自由提问"。
+      数据均以 JSONL 文件日志形式持久化，<b>不依赖 MySQL</b>，部署即用。
+    </p>
+
+    <h3 id="p2-channels">两条反馈通道</h3>
+
+    <div class="diagram">
+      <svg viewBox="0 0 920 320" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="12">
+        <!-- 通道 A -->
+        <rect x="20" y="40" width="430" height="240" rx="8" fill="#fff" stroke="#b65c2f"/>
+        <text x="40" y="62" fill="#b65c2f" font-weight="700" font-size="13">通道 A · 结构化反馈</text>
+        <text x="40" y="78" fill="#8b949e" font-size="10.5">（留痕 / 评价 / 决策追溯）</text>
+
+        <rect x="40" y="92" width="160" height="40" rx="4" fill="#f4e2d3" stroke="#b65c2f"/>
+        <text x="120" y="108" text-anchor="middle" fill="#1f2328" font-weight="600">CMS 表单</text>
+        <text x="120" y="124" text-anchor="middle" fill="#57606a" font-size="10">role + text + decisionId</text>
+
+        <rect x="220" y="92" width="210" height="40" rx="4" fill="#fff" stroke="#d2cdb9"/>
+        <text x="325" y="108" text-anchor="middle" fill="#1f2328" font-weight="600">POST /api/retail/feedback</text>
+        <text x="325" y="124" text-anchor="middle" fill="#57606a" font-size="10">feedbackController.submitFeedback</text>
+
+        <rect x="40" y="148" width="390" height="40" rx="4" fill="#f3f1ea" stroke="#d2cdb9"/>
+        <text x="235" y="164" text-anchor="middle" fill="#1f2328" font-weight="600">appendFeedback()</text>
+        <text x="235" y="180" text-anchor="middle" fill="#57606a" font-size="10">→ 追加一行 JSONL</text>
+
+        <rect x="40" y="204" width="390" height="60" rx="4" fill="#fff8e1" stroke="#d4a017"/>
+        <text x="235" y="226" text-anchor="middle" fill="#8b6914" font-weight="600">logs/feedback.log</text>
+        <text x="235" y="244" text-anchor="middle" fill="#8b6914" font-size="10.5">单文件 JSONL，append 写入，按 limit 倒序读取</text>
+        <text x="235" y="258" text-anchor="middle" fill="#8b6914" font-size="10">GET /api/retail/feedback?limit=N</text>
+
+        <line x1="200" y1="112" x2="220" y2="112" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr3)"/>
+        <line x1="325" y1="132" x2="325" y2="148" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr3)"/>
+        <line x1="235" y1="188" x2="235" y2="204" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr3)"/>
+
+        <!-- 通道 B -->
+        <rect x="470" y="40" width="430" height="240" rx="8" fill="#fff" stroke="#4a3aa8"/>
+        <text x="490" y="62" fill="#4a3aa8" font-weight="700" font-size="13">通道 B · AI 零售顾问对话</text>
+        <text x="490" y="78" fill="#8b949e" font-size="10.5">（自由提问 / 数据问答）</text>
+
+        <rect x="490" y="92" width="160" height="40" rx="4" fill="#e0dbf3" stroke="#4a3aa8"/>
+        <text x="570" y="108" text-anchor="middle" fill="#1f2328" font-weight="600">CMS 聊天框</text>
+        <text x="570" y="124" text-anchor="middle" fill="#57606a" font-size="10">feedback.vue 完整 UI</text>
+
+        <rect x="670" y="92" width="210" height="40" rx="4" fill="#fff" stroke="#d2cdb9"/>
+        <text x="775" y="108" text-anchor="middle" fill="#1f2328" font-weight="600">POST /api/retail/chat</text>
+        <text x="775" y="124" text-anchor="middle" fill="#57606a" font-size="10">feedbackController.chatWithAI</text>
+
+        <rect x="490" y="148" width="390" height="40" rx="4" fill="#f3f1ea" stroke="#d2cdb9"/>
+        <text x="685" y="164" text-anchor="middle" fill="#1f2328" font-weight="600">chatWithRetailAI(msg)</text>
+        <text x="685" y="180" text-anchor="middle" fill="#57606a" font-size="10">→ 调 DeepSeek，temperature=0.7</text>
+
+        <rect x="490" y="204" width="390" height="60" rx="4" fill="#fff8e1" stroke="#d4a017"/>
+        <text x="685" y="226" text-anchor="middle" fill="#8b6914" font-weight="600">logs/chat/YYYY-MM-DD.json</text>
+        <text x="685" y="244" text-anchor="middle" fill="#8b6914" font-size="10.5">按天分文件，JSONL，user/assistant 成对写入</text>
+        <text x="685" y="258" text-anchor="middle" fill="#8b6914" font-size="10">GET /api/retail/chat?limit=N</text>
+
+        <line x1="650" y1="112" x2="670" y2="112" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr3)"/>
+        <line x1="775" y1="132" x2="775" y2="148" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr3)"/>
+        <line x1="685" y1="188" x2="685" y2="204" stroke="#1f2328" stroke-width="1.5" marker-end="url(#arr3)"/>
+
+        <defs>
+          <marker id="arr3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L0,6 L6,3 z" fill="#1f2328"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="caption">图 3 · 两条反馈通道：结构化留痕（A）和 AI 对话（B），数据均落 JSONL 文件</div>
+    </div>
+
+    <h3 id="p2-form">通道 A：结构化反馈</h3>
+    <p>完整实现位于 <code>creative-mall-server/src/services/feedbackService.ts</code>（仅 32 行）。</p>
+
+    <h4>数据契约</h4>
+    <pre><code>interface FeedbackEntry {
+  date: string;        // ISO 日期 YYYY-MM-DD
+  role: string;        // 评价人角色（默认 '店长'）
+  text: string;        // 反馈内容
+  decisionId?: string; // 关联的 AI 决策 ID（可空）
+}</code></pre>
+
+    <h4>写入逻辑</h4>
+    <pre><code>export function appendFeedback(entry: FeedbackEntry): void {
+  ensureLogDir();
+  const line = JSON.stringify(entry) + '\n';
+  fs.appendFileSync(FEEDBACK_LOG_FILE, line, 'utf-8');
+}
+
+export function getFeedbackHistory(limit = 20): FeedbackEntry[] {
+  ensureLogDir();
+  if (!fs.existsSync(FEEDBACK_LOG_FILE)) return [];
+  const raw = fs.readFileSync(FEEDBACK_LOG_FILE, 'utf-8');
+  const lines = raw.split('\n').filter(Boolean).slice(-limit);
+  return lines.map(line =&gt; JSON.parse(line) as FeedbackEntry);
+}</code></pre>
+
+    <h4>API 端点</h4>
+    <table>
+      <thead>
+        <tr><th>方法</th><th>路径</th><th>行为</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="badge blue">POST</span></td><td><code>/api/retail/feedback</code></td><td>校验 text 非空 → appendFeedback → 返回 <code>{ok:true}</code></td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/retail/feedback?limit=20</code></td><td>limit 截断在 1-50，按文件倒序返回历史</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="p2-chat">通道 B：AI 零售顾问对话</h3>
+    <p>实现位于 <code>retailDiagnosisService.ts:390-514</code>，前端页面是 <code>creative-mall-cms/src/views/retail/feedback.vue</code>。命名虽然叫 feedback，实际是一个<b>完整的 AI 聊天面板</b>。</p>
+
+    <h4>对话循环</h4>
+    <pre><code>export async function chatWithRetailAI(userMessage: string): Promise&lt;string&gt; {
+  appendChatMessage('user', userMessage);                       // 1. 写 user
+  const history = getChatHistory(50);                          // 2. 读近 50 条
+  const dateRange = extractDateRange(userMessage);              // 3. NLP 提取日期范围
+
+  // 4. 若指定了日期范围 → 只带当次消息；否则带近 20 条历史
+  const contextMessages = dateRange
+    ? [{ role: 'user' as const, content: userMessage }]
+    : history.slice(-20);
+
+  try {
+    const reply = await callDeepSeekChatWithData(contextMessages, dateRange);
+    appendChatMessage('assistant', reply);                     // 5. 写 assistant
+    return reply;
+  } catch (err: any) {
+    const errorReply = `抱歉，AI 服务暂时不可用：${err.message}。请稍后再试。`;
+    appendChatMessage('assistant', errorReply);                // 5'. 错误也存档
+    return errorReply;
+  }
+}</code></pre>
+
+    <h4>与"诊断"的两个关键差异</h4>
+    <table>
+      <thead>
+        <tr><th>维度</th><th>诊断 (<code>/diagnosis</code>)</th><th>对话 (<code>/chat</code>)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Prompt</td><td><code>PROMPT_TEMPLATE</code>（结构化 JSON）</td><td><code>CHAT_SYSTEM_PROMPT</code>（口语化店长）</td></tr>
+        <tr><td>temperature</td><td>0.1（稳定结构）</td><td>0.7（更多变化）</td></tr>
+        <tr><td>response_format</td><td><code>json_object</code>（强约束）</td><td>纯文本</td></tr>
+        <tr><td>数据注入</td><td><code>summary</code> 3 个数字</td><td><code>{INJECTED_DATA}</code> 完整摘要 + 同期对比</td></tr>
+        <tr><td>上下文</td><td>无（单轮）</td><td>近 20 条历史（多轮）</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout tip">
+      <div class="title">智能上下文裁剪</div>
+      <p><code>extractDateRange(userMessage)</code> 会从用户问句中识别日期（如"上周三"、"2026-05-20"），一旦识别到就只带当次消息给 DeepSeek，避免历史中"没有数据"的回答污染新问题。这是项目自研的轻量 NLP 提取。</p>
+    </div>
+
+    <h3 id="p2-storage">持久化设计</h3>
+
+    <div class="callout warn">
+      <div class="title">反馈数据不落数据库</div>
+      <p>两个通道的所有数据<b>只写文件日志</b>，不经过 MySQL。这是项目的轻量取舍：</p>
+      <ul style="margin: 4px 0 0; padding-left: 20px;">
+        <li>✅ 零部署成本（不需要建表/迁移/索引）</li>
+        <li>✅ append-only 写入性能高</li>
+        <li>⚠️ 无法跨实例共享（如果将来部署多副本需要切到 Redis/DB）</li>
+        <li>⚠️ 没有查询/统计能力（仅倒序切片读取）</li>
+      </ul>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>通道</th><th>文件路径</th><th>格式</th><th>轮转策略</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A · 结构化反馈</td>
+          <td><code>logs/feedback.log</code></td>
+          <td>JSONL（一行一条 FeedbackEntry）</td>
+          <td><b>单文件累加</b>，无自动轮转</td>
+        </tr>
+        <tr>
+          <td>B · AI 对话</td>
+          <td><code>logs/chat/YYYY-MM-DD.json</code></td>
+          <td>JSONL（一行一条 <code>{role, content, timestamp}</code>）</td>
+          <td><b>按天分文件</b>，文件名即日期</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h4>写入实现（通道 B）</h4>
+    <pre><code>const CHAT_LOG_DIR = path.resolve(process.cwd(), 'logs', 'chat');
+
+function getChatLogFile(): string {
+  const dateStr = new Date().toISOString().slice(0, 10);
+  return path.join(CHAT_LOG_DIR, `${dateStr}.json`);
+}
+
+export function appendChatMessage(role, content) {
+  const entry = { role, content, timestamp: new Date().toISOString() };
+  fs.appendFileSync(getChatLogFile(), JSON.stringify(entry) + '\n', 'utf-8');
+}</code></pre>
+
+    <h4>路由表（<code>creative-mall-server/src/routes/feedback.ts</code>）</h4>
+    <pre><code>import Router from 'koa-router';
+import { submitFeedback, listFeedback, chatWithAI, getChatMessages } from '../controllers/feedbackController';
+
+const router = new Router();
+
+router.post('/api/retail/feedback', submitFeedback);   // 通道 A 写
+router.get ('/api/retail/feedback', listFeedback);     // 通道 A 读
+router.post('/api/retail/chat',     chatWithAI);       // 通道 B 写（AI 回复）
+router.get ('/api/retail/chat',     getChatMessages);  // 通道 B 读
+
+export default router;</code></pre>
+
+    <h3 id="p2-frontend">前端 UI</h3>
+    <p>两个通道在前端是<b>两个不同的 UI</b>，但菜单入口都在"零售分析 → AI 决策反馈"分组下：</p>
+
+    <table>
+      <thead>
+        <tr><th>通道</th><th>页面</th><th>API 客户端</th><th>交互形式</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>A · 结构化反馈</td>
+          <td><code>feedback.vue</code>（同一页面）</td>
+          <td><code>submitFeedback()</code> + <code>getFeedbackHistory()</code></td>
+          <td>表单提交：<code>{role, text, decisionId}</code></td>
+        </tr>
+        <tr>
+          <td>B · AI 对话</td>
+          <td><code>feedback.vue</code>（同一页面）</td>
+          <td><code>chatWithAI({message})</code> + <code>getChatHistory()</code></td>
+          <td>聊天气泡：Markdown 渲染 + 加载状态 + 自动滚到底</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout info">
+      <div class="title">路由菜单位置</div>
+      <p>位于 <code>creative-mall-cms/src/router/index.ts</code> 的 <code>retail-analysis</code> 父路由下：</p>
+      <pre><code>{
+  path: 'retail-analysis',
+  children: [
+    { path: 'dashboard',  ... },   // 大盘汇总
+    { path: 'feedback',   ... },   // AI 决策反馈（实际是聊天页）
+  ]
+}</code></pre>
+      <p>侧边栏菜单在 <code>DefaultLayout.vue</code> 显示为 <b>"AI 决策反馈"</b>，点击进入的就是对话页（<code>feedback.vue</code>）。</p>
+    </div>
+
+    <footer>
+      <p>本文档仅描述项目代码中已实现的两个板块。数据流基于实际代码路径绘制（<code>retail-engine.service.ts</code>、<code>retailDiagnosisService.ts</code>、<code>feedbackService.ts</code>、<code>feedbackController.ts</code>、<code>routes/retail-ai.ts</code>、<code>routes/feedback.ts</code>、<code>views/retail/*.vue</code>）。如代码有迭代，请以最新代码为准。</p>
+    </footer>
+
+  </main>
+</div>
+</body>
+</html>

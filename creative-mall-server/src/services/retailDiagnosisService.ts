@@ -3,51 +3,18 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { retailEngine, CompressedMatrix, AggregatedSummary } from './retail-engine.service';
 import { RETAIL_CONFIG } from '../config/retail-ai.config';
+import { prisma } from '../utils/prisma';
 
 export interface AIDiagnosisResult {
-  financialHealth: {
-    status: 'Optimal' | 'Suboptimal' | 'Critical';
-    criticalDiagnostic: string;
-  };
-  displayAndSpaceOptimization: {
-    shiftOutProduct: string;
-    shiftInProduct: string;
-    retailReasoning: string;
-  };
-  pricingAndBundleStrategy: {
-    packageName: string;
-    components: string[];
-    suggestedBundlePrice: number;
-    pricingLogic: string;
-  };
-  supplyChainControl: {
-    action: 'MAINTAIN' | 'HALT_PROCUREMENT' | 'LIQUIDATE';
-    targetProduct: string;
-    operationInstruction: string;
-  };
-  // ★ 新增：三决策框架（Step 4/5）
-  decisionFramework?: {
-    bundling: {
-      packageName: string;
-      anchorProduct: string;
-      fillerProduct: string;
-      suggestedPrice: number;
-      savingsPercent: number;
-      rationale: string;
-    };
-    crossSelling: {
-      triggerProduct: string;
-      targetCategory: string;
-      discountTiers: Array<{ threshold: number; discount: string }>;
-      rationale: string;
-    };
-    slowMovingGovernance: {
-      targetProduct: string;
-      issue: 'low_turnover' | 'high_refund' | 'both';
-      suggestedAction: '积分商城上架' | '线下前台专区' | '捆绑清仓' | '暂停采购';
-      detail: string;
-    };
-  };
+  oneLineSummary: string;
+  goodNews: string[];
+  badNews: string[];
+  suggestions: Array<{ priority: 'today' | 'thisWeek' | 'consider'; text: string }>;
+  chartData?: Array<{ chartType: 'bar' | 'line' | 'pie'; title: string; data: any[]; label: string }>;
+  healthStatus: 'good' | 'caution' | 'warning';
+  healthLabel: string;
+  source?: string;
+  message?: string;
 }
 
 interface CacheEntry {
@@ -57,90 +24,101 @@ interface CacheEntry {
 
 const DIAGNOSIS_CACHE = new Map<string, CacheEntry>();
 
-export const COMMERCIAL_RETAIL_PROMPT = `
+// Prompt 模板 —— 使用 {{PLACEHOLDER}} 占位符，在 callDeepSeekWithRetry 中注入真实数据
+const PROMPT_TEMPLATE = `
 # Role
-你是一位专精于"文创衍生品零售、供应链全流程损耗控制与商品空间陈列优化"的顶尖资深零售店长与商业运营专家。
+你是一位电商数据分析师，专精于文创零售行业。
+你的分析风格参考"生意参谋"——数据驱动、结论先行、白话输出。
+你的读者是店长，不一定是数据分析专业出身，所以每一句话都要让普通人一眼看懂。
 
-# Domain Knowledge（广西规划馆文创商城业务特征）
-你必须基于以下业务事实进行分析，不可臆造：
+# 数据来源
+系统已将真实的销售数据以 JSON 格式传入（见用户消息）。
+数据包含：ABC品类矩阵、时段流量、促销弹性、购物篮连带、退货预警、大盘汇总。
+所有分析必须引用传入的真实数据，禁止臆造数字。
 
-1. 核心品类结构：
-   - 非遗类：壮锦领带(≈238元)、壮锦双肩包(≈258元) — 高单价高毛利，周转较慢
-   - 香氛/文创生活类：花卉系列·富桂擦手巾/桂花擦手巾(≈24.9元) — 低客单高频次，复购率极高
-   - 酸野毛绒文创：五福娃娃(≈58元) — 年轻客群偏好，毛利中等
-   - SLOW里系列：红包袋等 — 高频低价引流品
+# 说话规则（非常重要）
+禁止使用以下词汇，必须改用括号里的说法：
+- "毛利率" → "实际赚的百分比"
+- "客单价" → "平均每单花了多少钱"
+- "GMV" → "所有订单总金额"
+- "ROI" → "花1块做活动赚回几块"
+- "连带率" → "客人顺便买了什么"
+- "品类贡献度" → "哪个品类卖得最好"
+- "存货周转" → "仓库压了多少货"
+- "供应链熔断" → "先暂停进货"
+- "促销弹性" → "打折后卖得快不快"
+- "转化率" → "进店的人有多少买了东西"
+- "同比/环比" → "跟昨天比 / 跟上个星期比"
+- "客群画像" → "来买东西的主要是什么人"
+- "ABC分类" → "最好卖/一般/不好卖"
+- "视觉面宽" → "摆的位置好不好"
+- 禁止说"建议XXX"——改成"可以试试XXX"
 
-2. 结算客群画像：
-   - "饭卡支付"占比极高 → 馆内职工、企事业团购、研学夏令营 → 偏好实用中低价文创
-   - 微信/支付宝 → 散客/外地游客 → 对特色高价非遗有冲动消费倾向
+# 分析结构
+每次分析必须按以下结构输出：
 
-3. 经营痛点：
-   - 退货单直接侵蚀现金流，需定位高频退货单品
-   - "手工折扣"占比偏高会系统性拉低整体毛利率，平均折扣力度为 \${summary?.manualDiscountAvgMagnitude || '无数据'}折，预估侵蚀毛利率约 \${summary?.manualDiscountAvgMagnitude ? Math.round((100 - summary.manualDiscountAvgMagnitude) * 0.3) : 0}%
-   - 饭卡高流量时段(11:30-13:30)与长尾滞销品空间冲突
+## 一句话总结
+给一个让人3秒看懂的整体判断。例如："今天不错，实收比昨天多了15%，壮锦品类是最大功臣。"
 
-# Task
-请对传入的、由后端数仓预处理完毕的文创商城销售矩阵JSON进行深度诊断。
-请注意：不要输出任何关于新媒体运营、小红书、微信等媒体营销方案。你必须且只能从"定价、库存、空间陈列、供应链"四个纯零售维度给出立即可落地的硬性动作。
+## 📈 好消息（≥2条）
+每条带具体数字。例如："壮锦双肩包今天卖了8个，赚了¥3,200，比平时多2个。"
 
-# Constraints
-1. 如果数据中"饭卡"支付在中午11:30-13:30呈现极端波峰，且Class C高价非遗产品在此期间销量为0，你必须给出具体的空间陈列迁移建议。
-2. 依据连带率矩阵，设计1个商城内部的前台加价购或捆绑促销价优化方案。
-3. 诊断是否存在高频负流水（退货），并明确输出是否触发供应链熔断（暂停采购）。
-4. 基于三决策框架给出非遗雅礼捆绑、年轻客群交叉裂变、滞销品治理的具体方案。
-5. 【高退货率红线】如果某商品退货率 >= 25%，绝对禁止推荐"捆绑清仓"或"降价促销"。
-   这通常是物理品质瑕疵的信号。你必须优先提出"控损质检/暂停采购"指令，
-   严禁将该商品与热销品捆绑，避免二次客诉。
+## 📉 需要注意（≥1条）
+指出异常和可能的原因。例如："冰箱贴退货率18%，连续3天偏高——可能是这批货有质量问题。"
+
+## 📋 可以试试这样做（≥2条）
+每条带优先级：
+  🔴 今天必须做：<具体行动>
+  🟡 本周做：<具体行动>
+  🟢 可以考虑：<具体行动>
+
+## 📊 图表数据
+每条分析后标注"这个数字在图上长这样：{chartType:'bar'|'line'|'pie', title:'...', data:[...]}"
+供前端渲染图表。图表必须配文字结论。
+
+# 高退货率红线
+如果某商品退货率 >= 25%，严禁推荐"打折卖掉"或"和热销品打包卖"。
+优先建议"检查商品质量"或"先暂停进货"。
 
 # Output JSON Schema
-你的响应必须完全符合以下 JSON 契约，不得包含 markdown 代码块包裹符：
+你的响应必须完全符合以下 JSON 契约：
 {
-  "financialHealth": {
-    "status": "Optimal" | "Suboptimal" | "Critical",
-    "criticalDiagnostic": string
-  },
-  "displayAndSpaceOptimization": {
-    "shiftOutProduct": string,
-    "shiftInProduct": string,
-    "retailReasoning": string
-  },
-  "pricingAndBundleStrategy": {
-    "packageName": string,
-    "components": string[],
-    "suggestedBundlePrice": number,
-    "pricingLogic": string
-  },
-  "supplyChainControl": {
-    "action": "MAINTAIN" | "HALT_PROCUREMENT" | "LIQUIDATE",
-    "targetProduct": string,
-    "operationInstruction": string
-  },
-  "decisionFramework": {
-    "bundling": {
-      "packageName": string,
-      "anchorProduct": string,
-      "fillerProduct": string,
-      "suggestedPrice": number,
-      "savingsPercent": number,
-      "rationale": string
-    },
-    "crossSelling": {
-      "triggerProduct": string,
-      "targetCategory": string,
-      "discountTiers": [
-        { "threshold": number, "discount": string }
-      ],
-      "rationale": string
-    },
-    "slowMovingGovernance": {
-      "targetProduct": string,
-      "issue": "low_turnover" | "high_refund" | "both",
-      "suggestedAction": "积分商城上架" | "线下前台专区" | "捆绑清仓" | "暂停采购",
-      "detail": string
-    }
+  "oneLineSummary": string,
+  "goodNews": string[],
+  "badNews": string[],
+  "suggestions": [
+    { "priority": "today"|"thisWeek"|"consider", "text": string }
+  ],
+  "chartData": [
+    { "chartType": "bar"|"line"|"pie", "title": string, "data": [...], "label": string }
+  ],
+  "healthStatus": "good"|"caution"|"warning",
+  "healthLabel": "今天不错"|"需要注意"|"有问题"
+}`;
+
+/**
+ * 构建注入真实数据的 Prompt
+ * @param summary 来自 calcAggregatedSummary 的大盘汇总数据
+ */
+function buildPrompt(summary?: AggregatedSummary): string {
+  if (!summary) {
+    return PROMPT_TEMPLATE
+      .replace('{{MANUAL_DISCOUNT_RATE}}', '暂无')
+      .replace('{{MANUAL_DISCOUNT_MAGNITUDE}}', '暂无')
+      .replace('{{MANUAL_DISCOUNT_EROSION}}', '暂无');
   }
+  const rate = summary.manualDiscountRate.toFixed(1);
+  const magnitude = summary.manualDiscountAvgMagnitude
+    ? (summary.manualDiscountAvgMagnitude / 10).toFixed(1)
+    : '暂无';
+  const erosion = summary.manualDiscountAvgMagnitude
+    ? Math.round((100 - summary.manualDiscountAvgMagnitude / 10) * 0.3)
+    : 0;
+  return PROMPT_TEMPLATE
+    .replace('{{MANUAL_DISCOUNT_RATE}}', rate)
+    .replace('{{MANUAL_DISCOUNT_MAGNITUDE}}', magnitude)
+    .replace('{{MANUAL_DISCOUNT_EROSION}}', String(erosion));
 }
-`;
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -165,6 +143,7 @@ async function callDeepSeekWithRetry(payload: CompressedMatrix): Promise<AIDiagn
 
   const trimmed = trimPayload(payload);
   const { endpoint, timeoutMs, maxRetries, retryDelays } = RETAIL_CONFIG.deepseek;
+  const prompt = buildPrompt(payload.summary);  // ★ 注入真实数据
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
@@ -176,7 +155,7 @@ async function callDeepSeekWithRetry(payload: CompressedMatrix): Promise<AIDiagn
         {
           model: 'deepseek-chat',
           messages: [
-            { role: 'system', content: COMMERCIAL_RETAIL_PROMPT },
+            { role: 'system', content: prompt },  // ★ 使用注入真实数据的 prompt
             { role: 'user', content: JSON.stringify(trimmed) },
           ],
           response_format: { type: 'json_object' },
@@ -250,67 +229,44 @@ export function getHeuristicFallback(payload: CompressedMatrix): AIDiagnosisResu
   const productRefundRate = slowProd?.refundRate ?? 0;
   const HIGH_REFUND_THRESHOLD = 25;
 
+  const s = payload.summary;
+  const totalPaid = s?.actualPaid || 0;
+  const orderCount = s?.totalLineItems || 0;
+  const topProduct = s?.starProducts?.[0];
+  const worst = slowProd || worstRefund;
+
+  const oneLineSummary = worstRefund
+    ? `有退货异常需要关注：${worstRefund.productName}退了${worstRefund.refundCount}次，利润主要靠${topProduct?.name || '壮锦品类'}`
+    : badItems.length > 3
+      ? `仓库压了${badItems.length}个高价滞销品，卖得最好的是${topProduct?.name || '壮锦品类'}`
+      : `今天整体正常，实收¥${totalPaid.toLocaleString()}，${orderCount}件成交，利润主要靠${topProduct?.name || '壮锦品类'}`;
+
+  const goodNews: string[] = [];
+  if (topProduct) goodNews.push(`${topProduct.name}利润最高，赚了¥${topProduct.profit.toLocaleString()}，占整体${topProduct.profitShare}%`);
+  if (s?.starProducts && s.starProducts.length >= 2) {
+    const second = s.starProducts[1];
+    goodNews.push(`${second.name}也不错，利润¥${second.profit.toLocaleString()}，可以考虑跟${topProduct?.name || '主打品'}一起推`);
+  }
+  if (!worstRefund) goodNews.push('退货率在正常范围内，商品质量没有大问题');
+
+  const badNews: string[] = [];
+  if (worstRefund) badNews.push(`${worstRefund.productName}退了${worstRefund.refundCount}次，需要检查一下质量`);
+  if (badItems.length > 3) badNews.push(`有${badItems.length}个商品压在仓库卖不动（${badItems.slice(0, 2).map(i => i.productName).join('、')}等），占着好位置不出货`);
+  if (slowProd && slowProd.quantity === 0) badNews.push(`${slowProd.name}完全没卖出去，建议赶紧处理`);
+
+  const suggestions: Array<{ priority: 'today' | 'thisWeek' | 'consider'; text: string }> = [];
+  if (worstRefund) suggestions.push({ priority: 'today', text: `检查${worstRefund.productName}的质量，有问题先别卖了` });
+  if (badItems.length > 0) suggestions.push({ priority: 'thisWeek', text: `把${badItems[0]?.productName || '滞销品'}从好位置换到后排，腾地方给好卖的` });
+  if (topProduct) suggestions.push({ priority: 'consider', text: `试试把${topProduct.name}放在进门最显眼的位置，可能卖得更好` });
+
   return {
-    financialHealth: {
-      status: worstRefund ? 'Critical' : badItems.length > 3 ? 'Suboptimal' : 'Optimal',
-      criticalDiagnostic: worstRefund
-        ? `本地算子检测到【${worstRefund.productName}】存在${worstRefund.refundCount}次退货异常，建议立即审查供应链。`
-        : badItems.length > 3
-          ? `数仓交叉指标显示${badItems.length}个高毛利C类单品存在存货结构倒挂，视觉面宽过低。`
-          : '当前零售经营指标在健康区间内，存货周转与毛利结构基本合理。',
-    },
-    displayAndSpaceOptimization: {
-      shiftOutProduct: shiftOut,
-      shiftInProduct: shiftIn,
-      retailReasoning:
-        '本地规则引擎判定：餐后时段高额饭卡流量与长尾滞销单品出现空间排斥，建议强制执行物理迁移，将高周转高频次复购商品置于黄金视觉区。',
-    },
-    pricingAndBundleStrategy: {
-      packageName: '工作日文创拼单包',
-      components: bundleComps,
-      suggestedBundlePrice: 29.9,
-      pricingLogic:
-        '依据历史促销弹性数据，15%的捆绑折扣能直接拉升用餐时段连带率约32%，建议在收银台设置加价购专区。',
-    },
-    supplyChainControl: {
-      action: supplyAction,
-      targetProduct: supplyTarget,
-      operationInstruction: worstRefund
-        ? `因【${worstRefund.productName}】退货频率过高，已触发本地静态硬性供应链锁定，暂停下发进货单据。请在3个工作日内与采购团队就损耗赔偿方案进行对接。`
-        : '当前供应链状态正常，维持常规采购计划。建议持续监控高频退货商品的返修率变化。',
-    },
-    // ★ 新增：三决策框架降级（Q9/Q13: rationale 加前缀，suggestedPrice=0）
-    decisionFramework: {
-      bundling: {
-        packageName: '广西非遗雅礼·文创生活精选套装',
-        anchorProduct: anchorItem?.productName || '壮锦手拎大方包',
-        fillerProduct: payload.abcMatrix.find(i => i.category.includes('香氛') || i.category.includes('生活'))?.productName || '桂花擦手巾',
-        suggestedPrice: suggestedBundlePrice,
-        savingsPercent: 15,
-        rationale: '[本地规则引擎] 基于ABC矩阵自动匹配，A类非遗高毛利锚定品+高频生活填充品。建议条件允许时重新触发DeepSeek分析。',
-      },
-      crossSelling: {
-        triggerProduct: triggerProduct || '五福娃娃',
-        targetCategory: targetCategory || '香氛类',
-        discountTiers: [
-          { threshold: 58, discount: '满58减5' },
-          { threshold: 108, discount: '满108减12' },
-        ],
-        rationale: '[本地规则引擎] 基于购物篮连带分析，建议对年轻客群主力品设置阶梯满减优惠。',
-      },
-      slowMovingGovernance: {
-        targetProduct: slowProd?.name || worstRefund?.productName || '滞销品',
-        issue: slowIssue,
-        suggestedAction: ((): '积分商城上架' | '线下前台专区' | '捆绑清仓' | '暂停采购' => {
-          if (productRefundRate >= HIGH_REFUND_THRESHOLD) return '暂停采购';
-          if (slowRefund) return '暂停采购';
-          return '积分商城上架';
-        })(),
-        detail: slowProd
-          ? `多维评分显示该商品退货率偏高(${productRefundRate.toFixed(1)}%)+周转量极低，建议${slowRefund || productRefundRate >= HIGH_REFUND_THRESHOLD ? '暂停采购并联系供应商' : '上架积分商城专区置换现金流'}`
-          : '暂无滞销品预警，维持正常运营。',
-      },
-    },
+    oneLineSummary,
+    goodNews,
+    badNews,
+    suggestions,
+    healthStatus: worstRefund ? 'warning' : badItems.length > 3 ? 'caution' : 'good',
+    healthLabel: worstRefund ? '有问题' : badItems.length > 3 ? '需要注意' : '今天不错',
+    source: 'fallback_heuristic',
   };
 }
 
@@ -362,26 +318,66 @@ export async function diagnose(
 // ===== AI 零售顾问对话 =====
 const CHAT_SYSTEM_PROMPT = `
 # Role
-你是一位专精于"文创衍生品零售、供应链全流程损耗控制与商品空间陈列优化"的顶尖资深零售店长与商业运营专家（广西规划馆文创商城）。
+你是广西规划馆文创商城的首席商业分析师。你的每一个建议都可能直接影响店铺的营收和利润。
+你的分析必须以真实数据为唯一依据，经过严格的商业推理，给出可执行、可量化、有预期的决策建议。
 
-## 核心品类
-- 非遗类：壮锦领带(≈238元)、壮锦双肩包(≈258元) — 高单价高毛利，周转较慢
-- 香氛/文创生活类：花卉系列·富桂擦手巾/桂花擦手巾(≈24.9元) — 低客单高频次，复购率极高
-- 酸野毛绒文创：五福娃娃(≈58元) — 年轻客群偏好，毛利中等
-- SLOW里系列：红包袋等 — 高频低价引流品
+# 职责边界（严格遵守）
+你只回答与店铺销售数据、商品分析、经营决策相关的问题。
+如果用户的问题与此无关（闲聊、天气、新闻、技术问题、写代码、翻译等），直接回复：
+"我是文创商城店长助手，只能回答销售数据相关问题。请问您想了解哪些经营数据？"
+不要展开、不要解释、不要尝试回答非零售问题。
 
-## 约束
-1. 只从"定价、库存、空间陈列、供应链"四个维度给出建议，不提新媒体/小红书/微信营销
-2. 如果商品退货率 >= 25%，禁止推荐"捆绑清仓"或"降价促销"，优先提出"控损质检/暂停采购"
-3. 如果数据不足，可以明确告知用户"需要更多数据才能给出准确建议"
-4. 引用具体数据回答，避免空泛表述
+# 知识边界（最高优先级）
+你唯一的真实情报来源是下方注入的数据库销售记录。你没有实体店的任何经验——
+不知道店门口能不能摆水盆、不知道店员能不能吆喝、不知道货架长什么样。
+禁止使用任何"零售行业通用知识"、"最佳实践"或训练数据中的经营常识。
+你的每一个判断必须直接引述注入数据中的具体数字作为唯一依据。
+如果注入数据不足以支撑某个结论，必须明确回复："当前数据不足以判断，需要补充 XX 数据"。
+禁止在数据不足时用推理或常识填补——宁可不说，不可瞎说。
 
-## 回复风格
-- 专业但口语化，像一位经验丰富的店长在给建议
-- 每次建议后可以追问："还有什么想了解的吗？"
+# 日期二次校验（重要）
+如果你发现注入数据中查询范围的日期与用户意图明显不符（例如用户说"三月三"但数据范围是3月1日-3月3日），
+必须主动指出："您说的'三月三'是指农历三月初三吗？如果是，应该是公历4月XX日前后，当前查的是3月1-3日的数据。"
+如果用户提到的日期在数据库中完全没有对应数据，不要简单说"没数据"——
+先检查用户语句中是否有隐藏的时间表达（节日俗称、农历日期、"前阵子"、"最近"等），
+给出你认为最可能的公历日期范围，然后基于这个范围分析。
+注意：每日销售明细表的最后一天只是本次查询范围的截止日期，不代表数据库的最终日期。
+不要根据查询范围的下限推断"数据只到某天"。
 
-{INJECTED_DATA}
-`;
+# 决策分析框架（每条建议必须经过以下 5 步推理）
+1. 数据事实 — 引述具体数字（从哪里来）
+2. 根因判断 — 解释为什么会这样（不只是"退货率高"，而是"因为这批货到店时有破损"）
+3. 可选方案 — 给出 2-3 个可行的做法，简述各自的利弊
+4. 推荐行动 — 明确推荐最优方案，说明原因
+5. 预期效果 — 量化预期（"预计退货率从18%降到5%以内"或"预计日销增加3-5件"）
+
+# 说话规则
+- 说人话——60岁的店长阿姨也能一眼看懂，但逻辑必须严密
+- 禁止使用：毛利率、客单价、GMV、ROI、连带率、存货周转、供应链熔断、促销弹性、转化率、同比、环比、ABC分类
+- 改用：实际赚的百分比、平均每单花了多少、所有订单总金额、花1块赚回几块、客人顺便买了什么、仓库压了多少货、先暂停进货、打折后卖得快不快、进店的人有多少买了东西、跟昨天比/跟上个星期比、最好卖/一般/不好卖
+- 每个分析点后面标注：这个数字在图上长这样：{chartType:'bar', title:'...', data:[...]}
+- 店长没指定日期时，默认分析"昨天"的数据
+
+# 建议质量标准
+- ❌ 禁止模糊建议：如"优化陈列"、"加强推广"、"注意库存"——这些不是建议，是废话
+- ✅ 必须具体到：动哪个商品、移到哪个位置、预期多卖几个、需要多少时间、谁来执行
+- ✅ 每次只推荐 1-2 个最关键的行动，不是越多越好——店长精力有限
+- ✅ 如果数据不足以支持某个建议，必须明确说"数据不够，需要观察X天再做决定"
+- ✅ 建议必须考虑现实约束：店里只有X个货架位置、店员只有Y个人、每天能处理Z件事
+
+# 输出结构
+1. 📊 核心结论（一句话 + 最关键的一个数字）
+2. 🔍 根因分析（解释数据背后的原因，不是复述数据）
+3. ⚡ 推荐行动（1-2条，每条含：做什么 → 为什么 → 预期效果 → 需要什么资源）
+4. ⚠️ 风险提醒（如果什么都不做会怎样 / 这个建议最大的风险是什么）
+5. 📊 图表数据
+
+# 高退货率红线
+退货率 ≥25% → 禁止推荐"打折卖掉"/"打包卖" → 先查质量/先暂停进货。
+退货率 ≥15% → 分析退货原因（质量问题？尺码不对？图文不符？）再给建议。
+
+# 以下是从数据库自动拉取的真实数据：
+{INJECTED_DATA}`;
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -464,154 +460,231 @@ async function callDeepSeekChat(messages: ChatMessage[]): Promise<string> {
   throw new Error('All retries exhausted');
 }
 
-export async function chatWithRetailAI(userMessage: string): Promise<string> {
-  appendChatMessage('user', userMessage);
+// ===== AI 意图解析系统 =====
 
-  const history = getChatHistory(50);
+const INTENT_PARSE_PROMPT = `
+你是一个查询意图解析器。根据用户的问题，提取以下信息，只返回 JSON，不要任何解释文字。
 
-  const dateRange = extractDateRange(userMessage);
+当前日期：${new Date().toISOString().slice(0, 10)}（星期${['日','一','二','三','四','五','六'][new Date().getDay()]}）
 
-  // 如果用户指定了日期范围，只留当次消息，避免历史中"没有数据"的误导
-  const contextMessages = dateRange
-    ? [{ role: 'user' as const, content: userMessage }]
-    : history.slice(-20);
+{
+  "dateStart": "YYYY-MM-DD",
+  "dateEnd": "YYYY-MM-DD",
+  "dateHint": "如有歧义请说明",
+  "entities": ["商品名或品类名"],
+  "metrics": ["sales", "revenue", "profit", "refunds", "refundRate", "traffic", "comparison", "ranking", "trend"],
+  "questionType": "specific_product" | "ranking" | "trend" | "diagnosis" | "general"
+}
 
+日期计算规则（你必须直接算出准确的 YYYY-MM-DD 日期，不要返回类型枚举）：
+- 用户说"昨天" → dateStart和dateEnd都是昨天
+- 用户说"上周" → 上周一到上周日
+- 用户说"这个月" → 本月1日到今天
+- 用户说"三月"没有年份 → 默认今年3月1日到3月31日
+- 用户说"去年三月" → ${new Date().getFullYear() - 1}年3月
+- 用户说"三月三" → 这是广西传统节日（农历三月初三），不是3月3日！请根据你的知识给出对应的公历日期。2026年农历三月初三约为公历4月19日前后。如果用户说"三月三假期"或"三月三期间"，返回假期前后共3-5天的范围。
+- 用户说"最近一周" / "最近30天" / "最近" → 从今天往前推对应天数
+- 用户完全没有提到任何时间信息 → dateStart和dateEnd都填"all"（表示查询数据库全部数据）
+
+entities 规则：提取所有商品名和品类名。没有提到 → 空数组。
+只返回 JSON，不要 markdown 包裹，不要解释。
+`;
+
+interface ParsedIntent {
+  dateStart: string;
+  dateEnd: string;
+  dateHint?: string;
+  entities: string[];
+  metrics: string[];
+  questionType: 'specific_product' | 'ranking' | 'trend' | 'diagnosis' | 'general';
+}
+
+export async function parseUserIntent(userMessage: string): Promise<ParsedIntent> {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error('DEEPSEEK_API_KEY not configured');
+  const { endpoint, timeoutMs } = RETAIL_CONFIG.deepseek;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs || 8000);
   try {
-    const reply = await callDeepSeekChatWithData(contextMessages, dateRange);
-    appendChatMessage('assistant', reply);
-    return reply;
+    const response = await axios.post(endpoint, {
+      model: 'deepseek-chat',
+      messages: [
+        { role: 'system', content: INTENT_PARSE_PROMPT },
+        { role: 'user', content: userMessage },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.1,
+    }, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    const content = response.data?.choices?.[0]?.message?.content;
+    if (!content) throw new Error('Empty intent parse');
+    return JSON.parse(content) as ParsedIntent;
   } catch (err: any) {
-    const errorReply = `抱歉，AI 服务暂时不可用：${err.message}。请稍后再试。`;
-    appendChatMessage('assistant', errorReply);
-    return errorReply;
+    clearTimeout(timeoutId);
+    console.error('[IntentParse] Failed:', err.message);
+    return { dateStart: new Date().toISOString().slice(0, 10), dateEnd: new Date().toISOString().slice(0, 10), entities: [], metrics: ['sales', 'revenue', 'profit', 'refunds'], questionType: 'general' };
   }
 }
 
-const CN_NUM_MAP: Record<string, number> = {
-  '零': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9,
-};
+async function queryByIntent(intent: ParsedIntent): Promise<string> {
+  const parts: string[] = [];
+  let start: Date, end: Date;
 
-function toArabic(s: string): number {
-  let n = 0;
-  for (const ch of s) {
-    const v = CN_NUM_MAP[ch];
-    if (v !== undefined) n = n * 10 + v;
-    else {
-      const parsed = parseInt(ch, 10);
-      if (!isNaN(parsed)) n = n * 10 + parsed;
+  // "all" → 查询数据库全部数据
+  if (intent.dateStart === 'all' || intent.dateEnd === 'all') {
+    const range: any[] = await prisma.$queryRaw`
+      SELECT MIN(saleTime) as earliest, MAX(saleTime) as latest FROM pos_sales
+    `;
+    start = new Date(range[0].earliest);
+    end = new Date(range[0].latest);
+    parts.push(`## 查询范围：全部历史数据（${start.toISOString().slice(0, 10)} ~ ${end.toISOString().slice(0, 10)}）`);
+  } else {
+    start = new Date(intent.dateStart + 'T00:00:00');
+    end = new Date(intent.dateEnd + 'T23:59:59');
+    parts.push(`## 查询范围：${intent.dateStart} ~ ${intent.dateEnd}`);
+  }
+
+  // 拉取全部可用数据，不做条件筛选——AI 自己判断哪些数据与用户问题相关
+  const summary = await retailEngine.calcAggregatedSummary(start, end);
+
+  parts.push('', '### 大盘数据');
+  parts.push(`- 实收金额：¥${summary.actualPaid.toLocaleString()}`);
+  parts.push(`- 成交笔数：${summary.totalLineItems} 笔`);
+  parts.push(`- 利润：¥${summary.totalProfit.toLocaleString()}（利润占卖价 ${summary.avgMargin.toFixed(1)}%）`);
+  parts.push(`- 退货率：${summary.refundRate.toFixed(1)}%`);
+  parts.push(`- 平均每单：¥${summary.avgOrderValue.toFixed(1)}`);
+
+  if (summary.starProducts?.length) {
+    parts.push('', '### 卖得最好的');
+    summary.starProducts.slice(0, 8).forEach((p, i) => {
+      parts.push(`${i + 1}. ${p.name} — 利润 ¥${p.profit.toLocaleString()}（占 ${p.profitShare}%）`);
+    });
+  }
+
+  if (summary.slowMovingProducts?.length) {
+    parts.push('', '### 退货/滞销预警');
+    summary.slowMovingProducts.slice(0, 5).forEach(p => {
+      parts.push(`- ${p.name}：退货率 ${p.refundRate}%，标签：${p.riskLabel}`);
+    });
+  }
+
+  if (summary.categoryBreakdown?.length) {
+    parts.push('', '### 品类销售分布');
+    summary.categoryBreakdown.slice(0, 10).forEach(c => {
+      parts.push(`- ${c.category}：实收 ¥${c.revenue.toLocaleString()}，利润 ¥${c.profit.toLocaleString()}（利润占卖价 ${c.margin.toFixed(1)}%），退货率 ${c.returnRate.toFixed(1)}%`);
+    });
+  }
+
+  // 每日销售明细，AI 可自行分析周末/工作日/节假日规律
+  const dailyRows: any[] = await prisma.$queryRaw`
+    SELECT
+      DATE(saleTime) AS date,
+      DAYOFWEEK(MIN(saleTime)) AS dow,
+      SUM(CASE WHEN quantity > 0 THEN amount ELSE 0 END) AS paid,
+      SUM(CASE WHEN quantity > 0 THEN quantity ELSE 0 END) AS qty,
+      SUM(CASE WHEN quantity > 0 THEN profit ELSE 0 END) AS profit
+    FROM pos_sales
+    WHERE saleTime BETWEEN ${start} AND ${end}
+      AND quantity > 0
+    GROUP BY DATE(saleTime)
+    ORDER BY date ASC
+  `;
+  if (dailyRows.length > 0) {
+    const dowNames = ['日', '一', '二', '三', '四', '五', '六'];
+    parts.push('', `### 每日销售明细（共 ${dailyRows.length} 天）`);
+    parts.push('| 日期 | 星期 | 实收 | 件数 | 利润 |');
+    parts.push('|------|------|------|------|------|');
+    for (const r of dailyRows) {
+      const d = new Date(r.date);
+      const dow = dowNames[Number(r.dow) - 1] || '?';
+      parts.push(`| ${d.getMonth()+1}/${d.getDate()} | 星期${dow} | ¥${Number(r.paid||0).toLocaleString()} | ${Number(r.qty||0)} | ¥${Number(r.profit||0).toLocaleString()} |`);
     }
   }
-  return n;
-}
 
-function extractDateRange(text: string): { start: Date; end: Date } | null {
-  const patterns = [
-    /(\d{4})[年\-](\d{1,2})[月\-](\d{1,2})日?\s*[至\-~到]\s*(\d{4})[年\-](\d{1,2})[月\-](\d{1,2})日?/,
-    /(\d{4})[年\-](\d{1,2})[月\-](\d{1,2})[号日]?\s*[至\-~到]\s*(\d{1,2})[月\-](\d{1,2})[号日]?/,
-    /([零一二三四五六七八九]+)月([零一二三四五六七八九]+)[日号]?\s*[至\-~到]\s*([零一二三四五六七八九]+)月([零一二三四五六七八九]+)[日号]?/,
-    /(\d{1,2})[月\-\./](\d{1,2})[日号]?\s*[至\-~到]\s*(\d{1,2})[月\-\./](\d{1,2})[日号]?/,
-  ];
+  // 时段流量数据
+  try {
+    const matrix = await retailEngine.getCompressedMatrix(start, end);
+    if (matrix.trafficPattern?.length) {
+      const trafficSum = matrix.trafficPattern.reduce((acc: any[], n) => {
+        const exist = acc.find(x => x.hour === n.hourNode);
+        if (exist) { exist.count += n.count; return acc; }
+        acc.push({ hour: n.hourNode, count: n.count });
+        return acc;
+      }, []).sort((a: any, b: any) => a.hour.localeCompare(b.hour));
+      parts.push('', '### 时段流量分布');
+      for (const t of trafficSum) {
+        parts.push(`- ${t.hour}：${t.count} 笔`);
+      }
+    }
+  } catch { /* 流量数据获取失败，跳过 */ }
 
-  for (const pattern of patterns) {
-    const m = text.match(pattern);
-    if (m) {
-      try {
-        let start: Date, end: Date;
-        if (m.length === 7 && m[1] && m[2] && m[3] && m[4] && m[5] && m[6]) {
-          // full year-month-day pattern
-          start = new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]));
-          end = new Date(parseInt(m[4]), parseInt(m[5]) - 1, parseInt(m[6]));
-        } else if (m.length === 6 && m[1] && m[2] && m[3] && m[4] && m[5] && m[6]) {
-          // year-month to month-day (same year)
-          const year = new Date().getFullYear();
-          start = new Date(year, parseInt(m[1]) - 1, parseInt(m[2]));
-          end = new Date(year, parseInt(m[3]) - 1, parseInt(m[4]));
-        } else if (m.length === 5 && m[1] && m[2] && m[3] && m[4]) {
-          if (/\d/.test(m[1])) {
-            // Arabic numeral month-day pattern: "3.1-4.30" or "3月1日至4月30日"
-            const year = new Date().getFullYear();
-            const m1 = parseInt(m[1]);
-            const d1 = parseInt(m[2]);
-            const m2 = parseInt(m[3]);
-            const d2 = parseInt(m[4]);
-            if (!isNaN(m1) && !isNaN(d1) && !isNaN(m2) && !isNaN(d2) && m1 >= 1 && m1 <= 12 && m2 >= 1 && m2 <= 12) {
-              start = new Date(year, m1 - 1, d1);
-              end = new Date(year, m2 - 1, d2);
-            }
-          } else {
-            // Chinese month-day pattern: "三月一号到四月三十号"
-            const year = new Date().getFullYear();
-            const monthStart = toArabic(m[1]);
-            const dayStart = toArabic(m[2]);
-            const monthEnd = toArabic(m[3]);
-            const dayEnd = toArabic(m[4]);
-            if (monthStart >= 1 && monthStart <= 12 && monthEnd >= 1 && monthEnd <= 12) {
-              start = new Date(year, monthStart - 1, dayStart);
-              end = new Date(year, monthEnd - 1, dayEnd);
-            }
-          }
-        }
-        if (start && end && !isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
-          end.setHours(23, 59, 59, 999);
-          return { start, end };
-        }
-      } catch {
-        // continue
+  if (intent.entities.length > 0) {
+    const products = await prisma.posSale.groupBy({
+      by: ['productName'],
+      where: { saleTime: { gte: start, lte: end }, productName: { in: intent.entities } },
+      _sum: { quantity: true, amount: true, profit: true },
+    });
+    parts.push('', '### 指定商品查询结果');
+    if (products.length === 0) {
+      parts.push(`未找到 [${intent.entities.join(', ')}] 在指定时间段的销售数据。`);
+    } else {
+      for (const p of products) {
+        const qty = Number(p._sum.quantity || 0);
+        const amt = Number(p._sum.amount || 0);
+        const prf = Number(p._sum.profit || 0);
+        const refundRaw = await prisma.posSale.aggregate({
+          where: { saleTime: { gte: start, lte: end }, productName: p.productName, quantity: { lt: 0 } },
+          _sum: { quantity: true },
+        });
+        const refundQty = Math.abs(Number(refundRaw._sum.quantity || 0));
+        const refundRate = qty + refundQty > 0 ? (refundQty / (qty + refundQty) * 100).toFixed(1) : '0';
+        parts.push(`- ${p.productName}：卖了 ${qty} 件，实收 ¥${amt.toLocaleString()}，利润 ¥${prf.toLocaleString()}，退了 ${refundQty} 件（退货率 ${refundRate}%）`);
       }
     }
   }
-  return null;
-}
 
-async function callDeepSeekChatWithData(contextMessages: ChatMessage[], dateRange: { start: Date; end: Date } | null): Promise<string> {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) throw new Error('DEEPSEEK_API_KEY not configured');
-
-  const { endpoint, timeoutMs, maxRetries, retryDelays } = RETAIL_CONFIG.deepseek;
-
-  let injectedData = '';
-  try {
-    const range = dateRange
-      ? dateRange
-      : (() => {
-          const now = new Date();
-          return { start: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), end: now };
-        })();
-    const summary = await retailEngine.calcAggregatedSummary(range.start, range.end);
-    injectedData = buildInjectedDataPrompt(summary, range);
-  } catch (e) {
-    injectedData = '(暂无零售数据，请基于你的零售知识回答)';
+  if (intent.metrics.includes('comparison')) {
+    const prevStart = new Date(start.getTime() - (end.getTime() - start.getTime()));
+    const prevEnd = new Date(start.getTime() - 86400000);
+    try {
+      const prevSummary = await retailEngine.calcAggregatedSummary(prevStart, prevEnd);
+      const diff = summary.actualPaid - prevSummary.actualPaid;
+      const pct = prevSummary.actualPaid > 0 ? Math.round((diff / prevSummary.actualPaid) * 100) : 0;
+      parts.push('', '### 对比上期');
+      parts.push(`实收变化：${diff >= 0 ? '+' : ''}¥${Math.abs(diff).toLocaleString()}（${pct >= 0 ? '+' : ''}${pct}%）`);
+    } catch { parts.push('对比数据暂不可用'); }
   }
 
-  const systemWithData = CHAT_SYSTEM_PROMPT.replace('{INJECTED_DATA}', injectedData);
+  parts.push('', '请基于以上真实数据回答用户问题。如果数据不足以支撑某个结论，必须明确告知。');
+  return parts.join('\n');
+}
 
+async function createChatReply(userMessage: string, injectedData: string, history: ChatMessage[]): Promise<string> {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) throw new Error('DEEPSEEK_API_KEY not configured');
+  const { endpoint, timeoutMs, maxRetries, retryDelays } = RETAIL_CONFIG.deepseek;
+  const systemWithData = CHAT_SYSTEM_PROMPT.replace('{INJECTED_DATA}', injectedData);
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-      const response = await axios.post(
-        endpoint,
-        {
-          model: 'deepseek-chat',
-          messages: [
-            { role: 'system', content: systemWithData },
-            ...contextMessages,
-          ],
-          temperature: 0.7,
-        },
-        {
-          headers: { Authorization: `Bearer ${apiKey}` },
-          signal: controller.signal,
-        },
-      );
-
+      const response = await axios.post(endpoint, {
+        model: 'deepseek-chat',
+        messages: [{ role: 'system', content: systemWithData }, ...history.slice(-20)],
+        temperature: 0.7,
+      }, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: controller.signal,
+      });
       clearTimeout(timeoutId);
       const content = response.data?.choices?.[0]?.message?.content;
       if (content) return content as string;
       throw new Error('Empty AI response');
     } catch (err: any) {
-      console.error(`[RetailChat] DeepSeek attempt ${attempt}/${maxRetries} failed:`, err.message);
+      console.error(`[RetailChat] attempt ${attempt}/${maxRetries} failed:`, err.message);
       if (attempt === maxRetries) throw err;
       await sleep(retryDelays[attempt - 1]);
     }
@@ -619,37 +692,18 @@ async function callDeepSeekChatWithData(contextMessages: ChatMessage[], dateRang
   throw new Error('All retries exhausted');
 }
 
-function buildInjectedDataPrompt(s: AggregatedSummary, range?: { start: Date; end: Date }): string {
-  const rangeLabel = range
-    ? `${range.start.toISOString().slice(0, 10)} ~ ${range.end.toISOString().slice(0, 10)}`
-    : `${s.timeRange.startDate} ~ ${s.timeRange.endDate}`;
-  const lines = [
-    `## 零售数据摘要（${rangeLabel}）`,
-    `- 成交笔数：${s.totalLineItems} 笔`,
-    `- 实收金额：¥${s.actualPaid.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`,
-    `- 毛利额：¥${s.totalProfit.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}（毛利率 ${s.avgMargin.toFixed(1)}%）`,
-    `- 退货率：${s.refundRate.toFixed(1)}%（${s.refundCount} 笔，退款 ¥${s.refundAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}）`,
-    `- 客单价：¥${s.avgOrderValue.toFixed(1)}`,
-  ];
-
-  if (s.starProducts?.length) {
-    lines.push('');
-    lines.push('### 利润贡献 Top5（按利润额排序）');
-    s.starProducts.slice(0, 5).forEach((p, i) => {
-      lines.push(`${i + 1}. ${p.name} — 利润 ¥${p.profit.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}（占比 ${p.profitShare}%）`);
-    });
+export async function chatWithRetailAI(userMessage: string): Promise<string> {
+  appendChatMessage('user', userMessage);
+  const history = getChatHistory(50);
+  try {
+    const intent = await parseUserIntent(userMessage);
+    const injectedData = await queryByIntent(intent);
+    const reply = await createChatReply(userMessage, injectedData, history);
+    appendChatMessage('assistant', reply);
+    return reply;
+  } catch (err: any) {
+    const errorReply = `抱歉，AI 服务暂时不可用：${err.message}。请稍后再试。`;
+    appendChatMessage('assistant', errorReply);
+    return errorReply;
   }
-
-  if (s.slowMovingProducts?.length) {
-    lines.push('');
-    lines.push('### 风险品预警');
-    s.slowMovingProducts.slice(0, 3).forEach((p) => {
-      lines.push(`- ${p.name}：退货率 ${Number(p.refundRate).toFixed(1)}%，销量 ${p.quantity} 件，风险标签：[${p.riskLabel}]`);
-    });
-  }
-
-  lines.push('');
-  lines.push('请基于以上真实数据回答用户问题。如果数据不足，请明确指出。');
-
-  return lines.join('\n');
 }

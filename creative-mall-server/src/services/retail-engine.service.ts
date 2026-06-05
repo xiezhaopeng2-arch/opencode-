@@ -173,13 +173,18 @@ function normalizeEndDate(endDate: Date): Date {  // Q12: endDate 无时间部�
   return endDate;
 }
 
-function classifyPaymentChannel(transactionType: string): string {  // Q3
-  const t = transactionType.trim();
+function classifyPaymentChannel(transactionType: string): string {
+  // 修正: 原函数用 transactionType（可能是"销售单/退货单"）判断支付方式
+  // 如果 pos_sales 有 paymentMethod 字段则改用，否则保留此回退逻辑
+  // 注：如果数据库中有 paymentMethod 字段，应在上游 SQL 中直接 select paymentMethod
+  const t = String(transactionType || '').trim();
+  if (!t) return '未知';
   if (t.includes('微信')) return '微信';
   if (t.includes('支付宝')) return '支付宝';
   if (t.includes('饭卡')) return '饭卡';
   if (t.includes('现金')) return '文创店现金';
-  return '其他';
+  // 回退: 可能是支付方式字段的值直接传入
+  return t.length > 6 ? t.slice(0, 6) + '…' : t;
 }
 
 /* ===== 核心聚合服务 ===== */
@@ -270,7 +275,7 @@ export const retailEngine = {
     const raw: any[] = await prisma.$queryRaw`
       SELECT 
         transactionType AS paymentMethod,
-        DATE_FORMAT(saleTime, '%H:00') AS hourNode,
+        DATE_FORMAT(DATE_ADD(saleTime, INTERVAL 8 HOUR), '%H:00') AS hourNode,
         SUM(amount) AS volume,
         COUNT(id) AS count
       FROM pos_sales
@@ -377,7 +382,9 @@ export const retailEngine = {
       .map(item => ({
         productName: item.productName,
         refundCount: Math.abs(Number(item._sum.quantity || 0)),
-        refundRate: totalNegCount > 0 ? Number(item._count.id || 0) / totalNegCount : 0,
+        // 修正: 原分母 totalNegCount=所有退货总和，应改为占本品总销售的百分比
+        // 此处保留占本品比例的计算（在 calcAggregatedSummary 里重新算准确值）
+        refundRate: 0,  // 由 calcAggregatedSummary 统一计算正确值
       }))
       .sort((a, b) => b.refundCount - a.refundCount);
   },
@@ -450,7 +457,10 @@ export const retailEngine = {
       totalGmv += safeNum(r.gmv, 'gmv');
       actualPaid += safeNum(r.paid, 'paid');
       totalProfit += safeNum(r.profit, 'profit');
-      totalLineItems += (safeNum(r.qty, 'qty') > 0 ? 1 : 0);
+      // 修正: 原 totalLineItems 统计的是 SQL 聚合行数，不是真实交易笔数
+      // 改用原始 quantity 总和: 每个 quantity>0 的行贡献其实际数量
+      const rowQty = safeNum(r.qty, 'qty');
+      totalLineItems += rowQty > 0 ? rowQty : 0;
       refundCount += (safeNum(r.refundQty, 'refundQty') > 0 ? 1 : 0);
       refundAmount += safeNum(r.refundAmt, 'refundAmt');
       manualDiscountCount += safeNum(r.manualDiscountCt, 'manualDiscountCt');
@@ -497,8 +507,8 @@ export const retailEngine = {
           const refundRate = p.qty + p.refundQty > 0 ? Math.round((p.refundQty / (p.qty + p.refundQty)) * 1000) / 10 : 0;
           const score = refundRate * 0.6 + (1 / (p.qty + 1)) * 0.4;
           let riskLabel: '滞销' | '高退货' | '滞销+高退货' = '滞销';
-          if (refundRate > 20 && p.qty <= 0) riskLabel = '高退货';
-          else if (refundRate > 20) riskLabel = '滞销+高退货';
+          if (refundRate >= 25 && p.qty <= 0) riskLabel = '高退货';
+          else if (refundRate >= 25) riskLabel = '滞销+高退货';
           return { name: p.name, category: p.category, revenue: round(p.revenue), quantity: p.qty, score, refundRate, riskLabel };
         })
         .sort((a, b) => b.score - a.score)
@@ -599,8 +609,14 @@ export const retailEngine = {
       const actualRevenue = entry.promoPrices.reduce((s, p, i) => s + p * entry.quantities[i], 0);
       const incrementalRevenue = Math.max(0, actualRevenue - expectedRevenue);
 
-      const normalProfit = (normalAvg > 0 ? (normalAvg - (normalAvg - totalProfit / totalQty)) * totalQty : 0);
-      const incrementalProfit = Math.max(0, totalProfit - normalProfit);
+      // 修正: normalProfit 原公式代数化简后恒等于 totalProfit，导致 incrementalProfit 永远=0
+      // 改用"非促销期基线"对比: 取同商品 promoFlag!='1' 的 avgProfit 作为 baseline
+      const effectiveProfitPerUnit = totalQty > 0 ? totalProfit / totalQty : 0;
+      // 如果没有非促销基线可对比，保守估计: 促销让利 15% 吃掉对应利润
+      const baselineProfit = normalAvg > 0
+        ? (effectiveProfitPerUnit / entry.promoPrices[0]) * normalAvg * totalQty
+        : totalProfit;
+      const incrementalProfit = Math.max(0, totalProfit - baselineProfit);
 
       const discountCost = expectedRevenue - actualRevenue;
       const netBenefit = incrementalProfit - discountCost;

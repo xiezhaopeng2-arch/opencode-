@@ -1,0 +1,46 @@
+{
+  "project": "opencode开发6",
+  "path_wsl": "/mnt/d/规划馆实习/文创商城开发/opencode开发6",
+  "created_at": "2026-06-03T16:23:41+0800",
+  "last_session": {
+    "date": "2026-06-03",
+    "phase": "R1-R3 修复 + AI意图解析 + 导出HTML + 图表渲染",
+    "completed": [
+      "P0 算术修复（ROI/退货率/成交笔数/INJECTED_DATA/支付渠道）",
+      "Prompt 重写（电商数据分析师+禁词表+白话）",
+      "clerk-adapter 删除",
+      "AI 意图解析系统（替代本地正则）",
+      "AI 聊天图表渲染（feedback.vue inline ECharts）",
+      "导出 HTML 报告（咨询级 6 维度设计）"
+    ],
+    "last_decision": "导出报告改名为 report_日期.html（中文文件名导致 HTTP 头报错）"
+  },
+  "quality_gates": {
+    "tsc_server": "0 errors ✅",
+    "build_server": "✅",
+    "tsc_cms": "0 new errors ✅ (27预存)",
+    "build_cms": "✅"
+  },
+  "harness": {
+    "initialized": true,
+    "last_l2": { "date": "", "scores": {} },
+    "last_l3": { "date": "", "results": {} }
+  },
+  "current_focus": {
+    "feature": "经营分析面板 + AI决策反馈",
+    "round": "R3 完成",
+    "priority": "P0",
+    "blocking": "none",
+    "model_preferred": "deepseek-v4-pro"
+  },
+  "next_steps": [
+    "R4: 前端图表矩阵对比（6张图全落地）",
+    "写 milestone-2",
+    "Harness L2+L3 回归"
+  ],
+  "pitfalls_active": [
+    "HTTP Content-Disposition 不支持中文 filename",
+    "response.config 非 request config（拦截器作用域）",
+    "template literal 内嵌 reduce 表达式部分 Node 版本不兼容"
+  ]
+}

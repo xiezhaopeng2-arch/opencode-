@@ -71,8 +71,8 @@
             <el-icon><TrendCharts /></el-icon>
             <span>零售分析</span>
           </template>
+          <el-menu-item index="/retail-analysis/clerk">今日一览</el-menu-item>
           <el-menu-item index="/retail-analysis/dashboard">大盘汇总</el-menu-item>
-          <el-menu-item index="/retail-analysis/elasticity">品类弹性配置</el-menu-item>
           <el-menu-item index="/retail-analysis/feedback">AI 决策反馈</el-menu-item>
         </el-sub-menu>
 

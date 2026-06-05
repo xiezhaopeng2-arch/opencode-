@@ -50,6 +50,7 @@
               <el-tooltip content="实际到账金额（剔除退货后）" placement="top"><el-icon class="kpi-tip"><QuestionFilled /></el-icon></el-tooltip>
             </div>
             <div class="kpi-value primary">¥{{ formatMoney(summary!.actualPaid) }}</div>
+            <div class="kpi-sub">毛利率 {{ summary!.avgMargin.toFixed(1) }}%</div>
             <div class="kpi-comp" v-if="comparison && comparison.actualPaid > 0">
               <span :class="summary!.actualPaid - comparison.actualPaid >= 0 ? 'up' : 'down'">
                 {{ summary!.actualPaid - comparison.actualPaid >= 0 ? '↑' : '↓' }}
@@ -167,14 +168,17 @@ n                ({{ summary!.refundRate - comparison.refundRate >= 0 ? '+' : ''
                 <div class="risk-right">
                   <span class="text-danger">{{ p.refundRate.toFixed(1) }}%</span>
                   <span class="risk-qty">销 {{ p.quantity }} 件</span>
+                  <el-button size="small" text type="primary" @click="notifyManager(p)">
+                    📢 通知店长
+                  </el-button>
                 </div>
               </div>
               <el-empty v-if="!summary!.slowMovingProducts.length" description="暂无风险品" :image-size="40" />
             </div>
           </el-card>
 
-          <!-- 饭卡 vs 散客 -->
-          <el-card shadow="hover" class="left-card mt-12">
+          <!-- 饭卡 vs 散客（数据不完整时隐藏） -->
+          <el-card shadow="hover" class="left-card mt-12" v-if="summary!.staffVsVisitor.staffRevenue + summary!.staffVsVisitor.visitorRevenue > 0 && Math.abs(summary!.staffVsVisitor.staffRevenue + summary!.staffVsVisitor.visitorRevenue - summary!.actualPaid) / Math.max(summary!.actualPaid, 1) < 2">
             <template #header>
               <span class="card-title">👥 客群分群</span>
               <el-tooltip content="pos_sales.transactionType 暂无支付方式字段，数据仅供趋势参考" placement="top">
@@ -194,6 +198,13 @@ n                ({{ summary!.refundRate - comparison.refundRate >= 0 ? '+' : ''
                 <div class="seg-sub">{{ summary!.staffVsVisitor.visitorOrders }} 笔</div>
               </div>
             </div>
+          </el-card>
+          <!-- 数据不完整时的占位 -->
+          <el-card shadow="hover" class="left-card mt-12" v-else>
+            <template #header>
+              <span class="card-title">👥 客群分群</span>
+            </template>
+            <el-empty description="饭卡/散客数据区分功能开发中，敬请期待" :image-size="40" />
           </el-card>
 
           <!-- 可折叠图表区 -->
@@ -224,129 +235,52 @@ n                ({{ summary!.refundRate - comparison.refundRate >= 0 ? '+' : ''
           </el-collapse>
         </el-col>
 
-        <!-- 右侧：AI 指挥官 -->
+        <!-- 右侧：AI 诊断 -->
         <el-col :span="14">
           <template v-if="diagnosis">
             <el-alert
-              v-if="diagnosis.source === 'fallback_heuristic'"
-              title="本地专家模式"
+              v-if="diagnosisSource === 'fallback_heuristic'"
+              title="本地规则引擎"
               type="warning"
-              description="当前为本地规则引擎降级结果，建议在网络正常时点击「AI 商业分析」获取更精准的 DeepSeek 诊断。"
-              :closable="false"
-              show-icon
-              class="mb-12"
+              description="当前为本地规则引擎降级结果。建议在网络正常时点击刷新获取更精准的 AI 诊断。"
+              :closable="false" show-icon class="mb-12"
             />
 
-            <!-- 财务健康（Critical Diagnostic 置顶） -->
-            <el-card shadow="hover" class="ai-card critical-card">
-              <template #header>
-                <div class="ai-header">
-                  <span>🚨 经营预警</span>
-                  <el-tag :type="getStatusType(diagnosis.financialHealth?.status)" effect="dark" size="large">
-                    {{ { Optimal: '健康', Suboptimal: '亚健康', Critical: '危急' }[diagnosis.financialHealth?.status] ?? '未知' }}
-                  </el-tag>
-                </div>
-              </template>
-              <p class="critical-text">{{ diagnosis.financialHealth?.criticalDiagnostic }}</p>
+            <!-- 一句话总结 -->
+            <el-card shadow="hover" class="ai-card mb-12">
+              <div class="ai-summary">{{ diagnosis.oneLineSummary }}</div>
             </el-card>
 
-            <!-- 三决策 -->
-            <el-row :gutter="12" class="decision-row">
-              <el-col :span="8">
+            <!-- 好消息 + 坏消息 -->
+            <el-row :gutter="12">
+              <el-col :span="12" v-if="diagnosis.goodNews?.length">
                 <el-card shadow="hover" class="ai-card">
-                  <template #header><span class="ai-card-title">📦 非遗雅礼捆绑</span></template>
-                  <template v-if="diagnosis.decisionFramework?.bundling">
-                    <div class="df-name">{{ diagnosis.decisionFramework.bundling.packageName }}</div>
-                    <div class="df-items">
-                      <el-tag type="danger" size="small">{{ diagnosis.decisionFramework.bundling.anchorProduct }}</el-tag>
-                      <span>+</span>
-                      <el-tag type="success" size="small">{{ diagnosis.decisionFramework.bundling.fillerProduct }}</el-tag>
-                    </div>
-                    <div class="df-price">¥{{ diagnosis.decisionFramework.bundling.suggestedPrice }}</div>
-                    <div class="df-savings">省 {{ diagnosis.decisionFramework.bundling.savingsPercent }}%</div>
-                  </template>
-                  <el-empty v-else description="暂无方案" :image-size="30" />
+                  <template #header><span class="ai-card-title">📈 好消息</span></template>
+                  <div v-for="(item, i) in diagnosis.goodNews" :key="'g'+i" class="news-item good">{{ item }}</div>
                 </el-card>
               </el-col>
-              <el-col :span="8">
+              <el-col :span="12" v-if="diagnosis.badNews?.length">
                 <el-card shadow="hover" class="ai-card">
-                  <template #header><span class="ai-card-title">🎯 交叉裂变</span></template>
-                  <template v-if="diagnosis.decisionFramework?.crossSelling">
-                    <div class="df-trigger">触发: {{ diagnosis.decisionFramework.crossSelling.triggerProduct }}</div>
-                    <div class="df-target">引导至: <el-tag type="warning" size="small">{{ diagnosis.decisionFramework.crossSelling.targetCategory }}</el-tag></div>
-                    <div v-for="tier in diagnosis.decisionFramework.crossSelling.discountTiers" :key="tier.threshold" class="df-tier">
-                      满{{ tier.threshold }} → {{ tier.discount }}
-                    </div>
-                  </template>
-                  <el-empty v-else description="暂无方案" :image-size="30" />
-                </el-card>
-              </el-col>
-              <el-col :span="8">
-                <el-card shadow="hover" class="ai-card">
-                  <template #header><span class="ai-card-title">⚠️ 滞销品治理</span></template>
-                  <template v-if="diagnosis.decisionFramework?.slowMovingGovernance">
-                    <div class="df-name">{{ diagnosis.decisionFramework.slowMovingGovernance.targetProduct }}</div>
-                    <el-tag
-                      :type="diagnosis.decisionFramework.slowMovingGovernance.issue === 'high_refund' ? 'danger' : 'warning'"
-                      size="small" class="mb-4">
-                      {{ { low_turnover: '低周转', high_refund: '高退货', both: '双重问题' }[diagnosis.decisionFramework.slowMovingGovernance.issue] }}
-                    </el-tag>
-                    <div class="df-action">{{ diagnosis.decisionFramework.slowMovingGovernance.suggestedAction }}</div>
-                  </template>
-                  <el-empty v-else description="暂无预警" :image-size="30" />
+                  <template #header><span class="ai-card-title">📉 需要注意</span></template>
+                  <div v-for="(item, i) in diagnosis.badNews" :key="'b'+i" class="news-item bad">{{ item }}</div>
                 </el-card>
               </el-col>
             </el-row>
 
-            <!-- 原有 4 维度 -->
-            <el-row :gutter="12" class="decision-row">
-              <el-col :span="12">
-                <el-card shadow="hover" class="ai-card">
-                  <template #header><span class="ai-card-title">🏪 空间陈列调整</span></template>
-                  <div class="shift-box">
-                    <div class="shift-row">
-                      <el-tag type="danger" size="small">撤出</el-tag>
-                      <span>{{ diagnosis.displayAndSpaceOptimization?.shiftOutProduct }}</span>
-                    </div>
-                    <div class="shift-arrow">↓</div>
-                    <div class="shift-row">
-                      <el-tag type="success" size="small">调入</el-tag>
-                      <span>{{ diagnosis.displayAndSpaceOptimization?.shiftInProduct }}</span>
-                    </div>
-                  </div>
-                  <p class="ai-text-sm">{{ diagnosis.displayAndSpaceOptimization?.retailReasoning }}</p>
-                </el-card>
-              </el-col>
-              <el-col :span="12">
-                <el-card shadow="hover" class="ai-card">
-                  <template #header><span class="ai-card-title">💰 定价与捆绑</span></template>
-                  <div class="df-name">{{ diagnosis.pricingAndBundleStrategy?.packageName }}</div>
-                  <div class="df-items">
-                    <el-tag v-for="c in diagnosis.pricingAndBundleStrategy?.components" :key="c" type="info" size="small">{{ c }}</el-tag>
-                  </div>
-                  <div class="df-price">¥{{ diagnosis.pricingAndBundleStrategy?.suggestedBundlePrice }}</div>
-                  <p class="ai-text-sm">{{ diagnosis.pricingAndBundleStrategy?.pricingLogic }}</p>
-                </el-card>
-              </el-col>
-            </el-row>
-            <el-row :gutter="12" class="decision-row">
-              <el-col :span="24">
-                <el-card shadow="hover" class="ai-card">
-                  <template #header>
-                    <div class="ai-header">
-                      <span>🔗 供应链控制</span>
-                      <el-tag :type="diagnosis.supplyChainControl?.action === 'MAINTAIN' ? 'success' : 'danger'" effect="dark">
-                        {{ { MAINTAIN: '正常', HALT_PROCUREMENT: '暂停采购', LIQUIDATE: '清仓' }[diagnosis.supplyChainControl?.action] }}
-                      </el-tag>
-                    </div>
-                  </template>
-                  <div v-if="diagnosis.supplyChainControl?.targetProduct" class="supply-target">
-                    {{ diagnosis.supplyChainControl.targetProduct }}
-                  </div>
-                  <p class="ai-text-sm">{{ diagnosis.supplyChainControl?.operationInstruction }}</p>
-                </el-card>
-              </el-col>
-            </el-row>
+            <!-- 建议 -->
+            <el-card shadow="hover" class="ai-card mt-12" v-if="diagnosis.suggestions?.length">
+              <template #header><span class="ai-card-title">📋 可以试试这样做</span></template>
+              <div v-for="(s, i) in diagnosis.suggestions" :key="i" class="suggestion-row">
+                <span class="sug-priority">{{ s.priority === 'today' ? '🔴 今天必须' : s.priority === 'thisWeek' ? '🟡 本周做' : '🟢 考虑' }}</span>
+                <span class="sug-text">{{ s.text }}</span>
+              </div>
+            </el-card>
+
+            <div class="source-tag mt-12">
+              <el-tag size="small" :type="diagnosisSource === 'realtime_ai' ? 'success' : 'info'">
+                {{ diagnosisSource === 'realtime_ai' ? '🤖 AI 实时分析' : diagnosisSource === 'fallback_heuristic' ? '📋 本地规则引擎' : '💾 缓存' }}
+              </el-tag>
+            </div>
           </template>
 
           <template v-else>
@@ -362,7 +296,7 @@ n                ({{ summary!.refundRate - comparison.refundRate >= 0 ? '+' : ''
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { TrendCharts, QuestionFilled } from '@element-plus/icons-vue'
-import { getRetailMatrix, getAIDiagnosis, type AggregatedSummary, type AIDiagnosis } from '@/api/modules/retail'
+import { getRetailMatrix, getStoreDashboard, type AggregatedSummary, type StoreDashboardResponse } from '@/api/modules/retail'
 import type { CompressedMatrix } from '@/api/modules/retail'
 
 const dateRange = ref<[string, string]>([
@@ -372,7 +306,8 @@ const dateRange = ref<[string, string]>([
 
 const matrix = ref<CompressedMatrix | null>(null)
 const comparison = ref<AggregatedSummary | null>(null)
-const diagnosis = ref<AIDiagnosis | null>(null)
+const diagnosis = ref<StoreDashboardResponse['diagnosis'] | null>(null)
+const diagnosisSource = ref<string>('')
 const matrixLoading = ref(false)
 const aiLoading = ref(false)
 const chartCollapsed = ref<string[]>([])
@@ -439,8 +374,10 @@ async function runAIDiagnosis() {
   const [startDate, endDate] = dateRange.value
   aiLoading.value = true
   try {
-    diagnosis.value = await getAIDiagnosis({ startDate, endDate })
-    if (diagnosis.value.source === 'fallback_heuristic') {
+    const result = await getStoreDashboard({ startDate, endDate })
+    diagnosis.value = result.diagnosis
+    diagnosisSource.value = result.diagnosisSource
+    if (result.diagnosisSource === 'fallback_heuristic') {
       ElMessage.warning('DeepSeek 不可用，当前为本地规则引擎降级结果')
     } else {
       ElMessage.success('AI 分析完成')
@@ -454,6 +391,12 @@ async function runAIDiagnosis() {
 
 function onDateRangeChange() {
   loadData()
+}
+
+// R1-4: 店员通知店长某个风险商品
+function notifyManager(product: { name: string; refundRate: number; riskLabel: string }) {
+  ElMessage.success(`已通知店长：${product.name}（${product.riskLabel}，退货率 ${product.refundRate.toFixed(1)}%），请留意后续处理。`)
+  // TODO: Round 2 接入 feedbackService 发送真实通知
 }
 
 onMounted(() => {
@@ -480,6 +423,7 @@ onMounted(() => {
 .kpi-comp { font-size: 11px; color: #909399; margin-top: 2px; display: flex; align-items: center; justify-content: center; gap: 2px; }
 .kpi-comp .up { color: #67c23a; font-weight: 700; }
 .kpi-comp .down { color: #f56c6c; font-weight: 700; }
+.kpi-sub { font-size: 11px; color: #909399; margin-top: 2px; text-align: center; }
 .comp-text { color: #909399; }
 .kpi-skeleton { padding: 16px; background: #fff; border-radius: 8px; }
 

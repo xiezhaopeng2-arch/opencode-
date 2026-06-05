@@ -184,25 +184,6 @@ export const getAggregatedSummary = (params?: { startDate?: string; endDate?: st
   return request.get<AggregatedSummary>('/retail/summary', { params })
 }
 
-/* ===== 品类弹性类型 ===== */
-
-export interface CategoryElasticity {
-  categoryName: string
-  defaultElasticity: number
-  calculatedElasticity: number | null
-  confidenceFactor: number
-}
-
-// 获取品类弹性系数（GET /api/retail/elasticity）
-export const getAllCategoryElasticities = () => {
-  return request.get<CategoryElasticity[]>('/retail/elasticity')
-}
-
-// 触发弹性计算（POST /api/retail/elasticity/calculate）
-export const runElasticityCalculate = (baselineId: string) => {
-  return request.post<Record<string, any>>('/retail/elasticity/calculate', { baselineId })
-}
-
 // 提交 AI 决策反馈
 export const submitFeedback = (data: { text: string; role?: string; decisionId?: string }) => {
   return request.post<{ ok: boolean }>('/retail/feedback', data)
@@ -221,4 +202,43 @@ export const chatWithAI = (data: { message: string }) => {
 // 获取对话历史
 export const getChatHistory = (limit = 50) => {
   return request.get<{ data: Array<{ role: 'user' | 'assistant'; content: string }> }>('/retail/chat', { params: { limit } })
+}
+
+// 经营分析面板（店长视角）
+export interface StoreDashboardResponse {
+  summary: AggregatedSummary
+  trafficPattern: TrafficNode[]
+  diagnosis: {
+    oneLineSummary: string
+    goodNews: string[]
+    badNews: string[]
+    suggestions: Array<{ priority: 'today' | 'thisWeek' | 'consider'; text: string }>
+    chartData: Array<{ chartType: 'bar' | 'line' | 'pie'; title: string; data: any[]; label: string }>
+    healthStatus: 'good' | 'caution' | 'warning'
+    healthLabel: string
+    source: string
+    message?: string
+  }
+  diagnosisSource: string
+  comparison?: {
+    yesterday: AggregatedSummary | null
+    lastWeek: AggregatedSummary | null
+    vsYesterday: string | null
+    vsLastWeek: string | null
+  }
+  generatedAt: string
+}
+
+export const getStoreDashboard = (params?: { startDate?: string; endDate?: string }) => {
+  return request.get<StoreDashboardResponse>('/retail/store-dashboard', { params })
+}
+
+// 导出经营分析 HTML 报告
+export const exportReportHTML = (params?: { startDate?: string; endDate?: string }) => {
+  return request.get<string>('/retail/store-dashboard/export', { params, rawResponse: true } as any)
+}
+
+// 导出聊天深度分析 HTML 报告（POST，后端跑数据+AI+ECharts）
+export const exportChatReport = (data: { message: string; reply: string; startDate?: string; endDate?: string }) => {
+  return request.post<string>('/retail/chat/export', data, { rawResponse: true } as any)
 }

@@ -60,6 +60,35 @@ triggers:
     tool: none
     note: "默认不强制自评，仅在 complex/high-stakes 场景触发"
 
+  # 场景 6: Gettier 检查（防"碰巧对"的测试）
+  # 来自 Gettier (1963): 三个条件全满足 ≠ 真知识
+  # 映射到代码: 编译通过 + 测试通过 + 你觉得没问题 = 可能是碰巧对的
+  gettier_check:
+    when: "每次门禁链通过后，对本次变更的关键函数执行"
+    description: |
+      Gettier 反例：你开车路过刷绿漆的假树林，碰巧看到一座真树的山。
+      你的视觉正常、山真有树、你有理由相信——但不是知识，是运气。
+      代码同理：测试通过可能是因为 mock 绕过了边界，而非逻辑正确。
+    checks:
+      - id: GETTIER-001
+        question: "这个测试通过是因为业务逻辑正确，还是因为 mock 数据恰好不触发边界？"
+        action: "如果不是'逻辑正确' → 补充边界值测试（0、负数、null、空字符串、超长字符串、并发）"
+      - id: GETTIER-002
+        question: "如果删掉最关键的 mock，这个测试还会通过吗？"
+        action: "如果不会 → mock 过度，需要集成测试或更少 mock 的单元测试"
+      - id: GETTIER-003
+        question: "上下游有没有因为这次改动而产生未检测到的副作用？"
+        action: "rg 改动的函数名/类型名，检查所有调用方，确认行为不变"
+      - id: GETTIER-004
+        question: "上次修复的 bug，是否可能以另一种形式在此处复现？"
+        action: "查 .harness/progress.md 中同类 INCIDENT，交叉验证"
+    tool: "AI 逐条自问自答，人工终审"
+    threshold: "至少一个 GETTIER 检查触发了加固动作"
+    on_all_clear: "四个问题全部绿灯 → 记录为 POSITIVE，代码质量可信"
+    on_fail:
+      - action: "补充测试用例或集成测试"
+      - action: "记录到 .harness/progress.md 的 GETTIER 段"
+
 # ============================================================
 # 五维度权重 (覆盖默认值，针对本项目微调)
 # ============================================================

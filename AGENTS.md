@@ -34,95 +34,50 @@
 - 提交前必须通过lint检查和单元测试
 - 不得在没有测试用例的情况下修改核心逻辑
 
-## AI 开发工作流（自动调用）
+## AI 开发工作流（唯一入口：CodeStable）
 
-本项目已集成两种 AI 规约驱动开发框架，**开发时必须自动调用**，无需用户显式触发。
+> 2026-05-29 优化：合并 EasySDD + mattpocock + CodeStable + projectinit 四套体系为 CodeStable 单一入口。
+> 原则：能用一根主线就用一根（Anthropic）——简单、透明、工具设计精心。
 
-### EasySDD 工作流（必用）
-
-| 用户需求 | 自动触发 Skill |
-|---------|--------------|
-| 新功能、新能力、实现 XX | `easysdd-feature` |
-| Bug、异常、报错、问题修复 | `easysdd-issue` |
-| 踩坑记录、经验总结 | `easysdd-learning` |
-| 可复用技巧、库用法 | `easysdd-tricks` |
-| 技术选型、架构决定 | `easysdd-decisions` |
-| 代码探索、模块分析 | `easysdd-explore` |
-
-### mattpocock/skills 工作流（按需自动调用）
-
-| 任务场景 | 自动触发 Skill |
-|---------|--------------|
-| **新任务前深度对齐需求** | `grill-me` |
-| **对齐需求 + 构建项目术语表** | `grill-with-docs` |
-| **测试驱动开发** | `tdd` |
-| **调试 bug 或性能问题** | `diagnose` |
-| **把讨论变成 PRD 文档** | `to-prd` |
-| **把 PRD 拆成 GitHub issues** | `to-issues` |
-| **分类 issue** | `triage` |
-| **压缩对话节省 token** | `caveman` |
-| **生成交接文档给其他 agent** | `handoff` |
-| 论文写作、编译 | `paper-writing` / `paper-compile` |
-| 制作幻灯片 | `paper-slides` |
-| 生成图表/插图 | `paper-figure` / `paper-illustration` |
-| 制作海报 | `paper-poster` |
-| 文献调研 | `research-lit` / `comm-lit-review` |
-| 找研究方向/idea | `idea-discovery` / `idea-creator` |
-| 实验计划/执行 | `experiment-plan` / `run-experiment` |
-| 论文润色改进 | `auto-paper-improvement-loop` |
-| 同行评审 | `auto-review-loop` / `research-review` |
-| 公式推导 | `formula-derivation` / `proof-writer` |
-
-### CodeStable 工作流（按需自动调用）
-
-| 任务场景 | 自动触发 Skill |
-|---------|--------------|
-| 分析已有模块质量、角色视角评价 | `cs-module-review` |
-| 新功能开发（完整流程） | `cs-feat` |
-| 方案设计 + checklist | `cs-feat-design` |
-| 快速模式直接开干 | `cs-feat-ff` |
-| 分步实现 | `cs-feat-impl` |
-| 验收闭环 | `cs-feat-accept` |
+| 任务场景 | 触发 Skill |
+|---------|-----------|
+| 新功能开发（完整流程） | `cs-feat` → `cs-feat-design` → `cs-feat-impl` → `cs-feat-accept` |
+| 快速模式 / 小需求 | `cs-feat-ff` |
+| Bug 修复（完整流程） | `cs-issue` → `cs-issue-report` → `cs-issue-analyze` → `cs-issue-fix` |
+| 代码优化（不改行为） | `cs-refactor` / `cs-refactor-ff` |
 | 架构维护 | `cs-arch` |
-| Bug 修复全流程 | `cs-issue` → `cs-issue-report` / `cs-issue-analyze` / `cs-issue-fix` |
-| 项目进度审计（对着清单查） | `cs-audit` |
+| 需求文档维护 | `cs-req` |
+| 项目进度审计 | `cs-audit` |
 | 外部方案可行性审计 | `cs-proposal-audit` |
-| 交付验收（跑 build/test/lint） | `cs-delivery-acceptance` |
-| 技术选型/架构决定归档 | `cs-decide` |
-| 踩坑/经验沉淀 | `cs-learn` |
+| 交付验收 | `cs-delivery-acceptance` |
+| 验收问题修复 | `cs-delivery-remediation` |
+| 模块质量评审 | `cs-module-review` |
 | 讨论模糊想法 | `cs-brainstorm` |
 | 大需求规划 + 子 feature 拆解 | `cs-roadmap` |
+| 技术选型 / 架构决定归档 | `cs-decide` |
+| 踩坑 / 经验沉淀 | `cs-learn` |
+| 可复用技巧 / 库用法 | `cs-trick` |
+| 代码探索 / 模块分析 | `cs-explore` |
+| 库文档生成 | `cs-libdoc` |
+| 项目初始化 / 接入 | `cs-onboard` |
+| 指南文档 | `cs-guide` |
 
-### projectinit 工作流
+### 补充能力（CodeStable 未覆盖，保留）
 
-项目治理骨架初始化器，用于新项目的初始化和需求收集。
+| 任务场景 | Skill |
+|---------|-------|
+| 压缩会话节省 token | `caveman` |
+| 生成交接文档 | `handoff` |
+| TDD 测试驱动开发 | `test-driven-development` |
+| Harness 框架初始化 | `project-harness-init` |
+| Prisma 安全重构 | `prisma-safe-refactoring` |
+| 论文实证数据采集 + 写作 | `paper-evidence-collection` |
+| 非遗文创适格性分析 | `ich-cultural-suitability-analysis` |
 
-| 触发方式 | 说明 |
-|---------|------|
-| `/projectinit` | 显式调用初始化器 |
-| `/projectinit <诉求>` | 带初始诉求启动 |
+### 自动调用规则
 
-状态流程：Bootstrap → Collecting → Boundary Locked → Materialized → Auto → Frozen
-
-## 自动调用规则
-
-1. **识别需求时自动加载 Skill**：当用户描述的需求匹配上述场景时，立即使用 `skill` 工具加载对应 Skill
-2. **不等待用户显式要求**：只要任务场景匹配，立即主动调用相关 Skill
-3. **EasySDD 优先**：日常开发任务优先使用 EasySDD 系列 Skill
-4. **mattpocock/skills 自动调用**：对于新任务对齐、TDD、调试、文档转换等场景，必须自动调用对应的 mattpocock/skills
-
-## 多 Agent 开发配置
-
-本项目配置了6个专用 agent（在 `opencode.json` 中定义），开发时按任务类型自动加载 `opencode.json` 中对应的提示词文件：
-
-| Agent ID | 提示词文件 | 职责 |
-|---------|----------|------|
-| `master-agent` | `.opencode/agents/master-agent.md` | 主协调 agent，调配子 agent |
-| `agent-1-payment` | `.opencode/agents/agent-1-payment.md` | P0售后/退款 + P0卡券前端 |
-| `agent-2-cms` | `.opencode/agents/agent-2-cms.md` | P1 CMS管理页面 + P2 CMS高级管理 |
-| `agent-3-frontend` | `.opencode/agents/agent-3-frontend.md` | P1客服功能 + P2前端体验页面 |
-| `agent-4-debt-marketing` | `.opencode/agents/agent-4-debt-marketing.md` | 技术债务 + P3营销扩展 |
-| `agent-5-verification` | `.opencode/agents/agent-5-verification.md` | 验证与测试：全项目代码检查、模拟测试、bug追踪 |
-
-**规则**：每个 agent 启动时必须先 `Read` 自己的提示词文件，严格遵守其中的 Skill 使用规则。发现冲突时暂停并通知主 agent。
-5. **组合使用**：复杂任务可以组合多个 Skill（如 research-pipeline = idea-discovery + experiment-plan + paper-writing）
+1. **识别需求时自动加载 Skill**：匹配上述场景，立即用 `skill_view()` 加载
+2. **不等待用户显式要求**：只要任务场景匹配，立即主动调用
+3. **Harness 门禁链每次代码生成必跑**：lint → tsc → test → build → self_evaluate
+4. **子 agent 按需 spawn**：仅在 opencode.json 的 `subagent_spawn_rules` 条件满足时触发
+5. **组合使用**：复杂任务可以链式组合多个 Skill
